@@ -1,0 +1,461 @@
+{
+ "generated": "2026-10-15",
+ "versions": {
+  "python": "3.11.9",
+  "numpy": "2.4.6",
+  "node": "v26.1.0"
+ },
+ "parity": {
+  "models": [
+   {
+    "key": "ai_labor",
+    "model": "ai_labor",
+    "method": "euler",
+    "dt": 0.02,
+    "steps": 1000,
+    "cases": 8,
+    "max_abs_err": 1.4210854715202004e-14,
+    "max_rel_err": 2.0365363174542095e-16,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "A",
+     "Dd",
+     "Fa",
+     "I",
+     "L",
+     "Pr",
+     "Sk",
+     "U",
+     "u"
+    ]
+   },
+   {
+    "key": "amara",
+    "model": "amara",
+    "method": "euler",
+    "dt": 0.005,
+    "steps": 6000,
+    "cases": 5,
+    "max_abs_err": 5.551115123125783e-17,
+    "max_rel_err": 1.9867080781140263e-16,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "Ex",
+     "Kc"
+    ]
+   },
+   {
+    "key": "bank",
+    "model": "bank",
+    "method": "euler",
+    "dt": 1,
+    "steps": 60,
+    "cases": 8,
+    "max_abs_err": 1.7763568394002505e-15,
+    "max_rel_err": 4.287211508170278e-16,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "D",
+     "L",
+     "P",
+     "Sr",
+     "w"
+    ]
+   },
+   {
+    "key": "bass",
+    "model": "bass",
+    "method": "rk4",
+    "dt": 0.05,
+    "steps": 400,
+    "cases": 5,
+    "max_abs_err": 2.8047600153513486e-07,
+    "max_rel_err": 2.2769633837272372e-08,
+    "tolerance": "rtol 1e-06",
+    "series": [
+     "A"
+    ]
+   },
+   {
+    "key": "bathtub",
+    "model": "bathtub",
+    "method": "euler",
+    "dt": 0.05,
+    "steps": 320,
+    "cases": 6,
+    "max_abs_err": 0.0,
+    "max_rel_err": 0.0,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "L"
+    ]
+   },
+   {
+    "key": "beer",
+    "model": "beer",
+    "method": "euler",
+    "dt": 1,
+    "steps": 70,
+    "cases": 7,
+    "max_abs_err": 9.947598300641403e-14,
+    "max_rel_err": 7.304447563482765e-13,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "demand",
+     "net_d",
+     "net_f",
+     "net_r",
+     "net_w",
+     "ord_d",
+     "ord_f",
+     "ord_r",
+     "ord_w"
+    ]
+   },
+   {
+    "key": "carbon",
+    "model": "carbon",
+    "method": "euler",
+    "dt": 1,
+    "steps": 75,
+    "cases": 5,
+    "max_abs_err": 0.0,
+    "max_rel_err": 0.0,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "emission",
+     "ppm"
+    ]
+   },
+   {
+    "key": "commons",
+    "model": "commons",
+    "method": "euler",
+    "dt": 0.1,
+    "steps": 900,
+    "cases": 4,
+    "max_abs_err": 0.0,
+    "max_rel_err": 0.0,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "Ef",
+     "R",
+     "harvest"
+    ]
+   },
+   {
+    "key": "dde",
+    "model": "dde",
+    "method": "euler",
+    "dt": 0.05,
+    "steps": 2400,
+    "cases": 7,
+    "max_abs_err": 0.0,
+    "max_rel_err": 0.0,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "x"
+    ]
+   },
+   {
+    "key": "delay_order",
+    "model": "delay_order",
+    "method": "euler",
+    "dt": 0.05,
+    "steps": 800,
+    "cases": 7,
+    "max_abs_err": 0.0,
+    "max_rel_err": 0.0,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "out1",
+     "out3",
+     "outn",
+     "outpipe"
+    ]
+   },
+   {
+    "key": "drain",
+    "model": "drain",
+    "method": "euler",
+    "dt": 1,
+    "steps": 24,
+    "cases": 8,
+    "max_abs_err": 7.105427357601002e-15,
+    "max_rel_err": 1.4876948325685377e-14,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "L",
+     "exact"
+    ]
+   },
+   {
+    "key": "economy",
+    "model": "economy",
+    "method": "euler",
+    "dt": 0.1,
+    "steps": 2000,
+    "cases": 10,
+    "max_abs_err": 0.0,
+    "max_rel_err": 0.0,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "Kc",
+     "R",
+     "extraction"
+    ]
+   },
+   {
+    "key": "erosion",
+    "model": "erosion",
+    "method": "euler",
+    "dt": 0.25,
+    "steps": 1200,
+    "cases": 5,
+    "max_abs_err": 0.0,
+    "max_rel_err": 0.0,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "Kc",
+     "P"
+    ]
+   },
+   {
+    "key": "exponential",
+    "model": "exponential",
+    "method": "rk4",
+    "dt": 0.1,
+    "steps": 1200,
+    "cases": 4,
+    "max_abs_err": 833.6447296142578,
+    "max_rel_err": 3.1471210164229926e-08,
+    "tolerance": "rtol 1e-06",
+    "series": [
+     "X"
+    ]
+   },
+   {
+    "key": "firm",
+    "model": "firm",
+    "method": "euler",
+    "dt": 0.25,
+    "steps": 416,
+    "cases": 7,
+    "max_abs_err": 0.0,
+    "max_rel_err": 0.0,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "B",
+     "Cap"
+    ]
+   },
+   {
+    "key": "limits",
+    "model": "limits",
+    "method": "euler",
+    "dt": 0.25,
+    "steps": 400,
+    "cases": 4,
+    "max_abs_err": 0.0,
+    "max_rel_err": 0.0,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "X",
+     "X2"
+    ]
+   },
+   {
+    "key": "logistic",
+    "model": "logistic",
+    "method": "rk4",
+    "dt": 0.1,
+    "steps": 1200,
+    "cases": 5,
+    "max_abs_err": 4.2355872409416406e-07,
+    "max_rel_err": 1.2450499248573952e-08,
+    "tolerance": "rtol 1e-06",
+    "series": [
+     "X"
+    ]
+   },
+   {
+    "key": "lv",
+    "model": "lv",
+    "method": "euler",
+    "dt": 0.1,
+    "steps": 400,
+    "cases": 5,
+    "max_abs_err": 0.0,
+    "max_rel_err": 0.0,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "x",
+     "y"
+    ]
+   },
+   {
+    "key": "lv@ivp",
+    "model": "lv",
+    "method": "rk4",
+    "dt": 0.02666666666666667,
+    "steps": 1500,
+    "cases": 1,
+    "max_abs_err": 9.574117299848695e-06,
+    "max_rel_err": 4.4532408845879076e-07,
+    "tolerance": "rtol 0.0001",
+    "series": [
+     "x",
+     "y"
+    ]
+   },
+   {
+    "key": "pop_res",
+    "model": "pop_res",
+    "method": "euler",
+    "dt": 0.1,
+    "steps": 3000,
+    "cases": 5,
+    "max_abs_err": 0.0,
+    "max_rel_err": 0.0,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "R",
+     "X"
+    ]
+   },
+   {
+    "key": "population",
+    "model": "population",
+    "method": "euler",
+    "dt": 0.5,
+    "steps": 1600,
+    "cases": 8,
+    "max_abs_err": 0.0,
+    "max_rel_err": 0.0,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "P"
+    ]
+   },
+   {
+    "key": "shifting",
+    "model": "shifting",
+    "method": "euler",
+    "dt": 0.25,
+    "steps": 416,
+    "cases": 4,
+    "max_abs_err": 5.684341886080802e-14,
+    "max_rel_err": 1.0909703992377807e-15,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "Cap",
+     "Sx",
+     "u"
+    ]
+   },
+   {
+    "key": "shower",
+    "model": "shower",
+    "method": "euler",
+    "dt": 0.1,
+    "steps": 1200,
+    "cases": 7,
+    "max_abs_err": 0.0,
+    "max_rel_err": 0.0,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "T_out",
+     "u"
+    ]
+   },
+   {
+    "key": "sir",
+    "model": "sir",
+    "method": "euler",
+    "dt": 0.1,
+    "steps": 2000,
+    "cases": 7,
+    "max_abs_err": 0.0,
+    "max_rel_err": 0.0,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "I",
+     "R",
+     "S"
+    ]
+   },
+   {
+    "key": "success",
+    "model": "success",
+    "method": "euler",
+    "dt": 0.1,
+    "steps": 300,
+    "cases": 4,
+    "max_abs_err": 0.0,
+    "max_rel_err": 0.0,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "PA",
+     "PB"
+    ]
+   },
+   {
+    "key": "world",
+    "model": "world",
+    "method": "euler",
+    "dt": 0.25,
+    "steps": 800,
+    "cases": 7,
+    "max_abs_err": 3.410605131648481e-13,
+    "max_rel_err": 1.1108492374075515e-14,
+    "tolerance": "atol 1e-06",
+    "series": [
+     "P",
+     "R",
+     "Z",
+     "birth",
+     "death",
+     "w"
+    ]
+   }
+  ],
+  "n_models": 26,
+  "n_cases": 153,
+  "all_within_1e-6": true
+ },
+ "facts": {
+  "beer_amp": [
+   1.9,
+   3.8,
+   7.8,
+   13.3
+  ],
+  "beer_amp_info_share": 2.8,
+  "beer_amp_beta1": 8.2,
+  "sir_peak_R0_2.5": 23.5,
+  "sir_attack_R0_2.5": 89.3,
+  "sir_peak_R0_6": 54.2,
+  "sir_attack_R0_6": 99.7,
+  "sir_peak_R0_1.5": 6.4,
+  "sir_attack_R0_1.5": 58.4,
+  "world_t_alarm": 74.5,
+  "world_t_pop_peak": 84.25,
+  "world_t_pollution_peak": 100.0,
+  "world_pop_peak": 9.3,
+  "bank_final_share_rumor_044": 0.147,
+  "bank_final_share_rumor_040": 0.143,
+  "bank_final_share_insured_050": 0.687,
+  "carbon_peak_ppm": 473.0,
+  "delay_t90_n1": 23.0,
+  "delay_t90_n3": 17.7,
+  "delay_t90_npipe": 10.0,
+  "economy_R_end": {
+   "none": 68.0,
+   "param": 167.0,
+   "buffer": 54.0,
+   "structure": 781.0,
+   "goal": 732.0
+  },
+  "drain_dt_over_tau_default": 2.5
+ }
+}

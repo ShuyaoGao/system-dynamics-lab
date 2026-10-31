@@ -1,0 +1,5 @@
+# 只有想自己跑测试 / 重新生成 results/result.json 时才需要；网页 play/ 不需要任何安装。
+numpy>=1.26
+scipy>=1.11          # 只给 Lotka-Volterra 的 solve_ivp 对照用
+pytest>=7.0
+# 浏览器验收（可选）：pip install playwright，用本机已装的 Edge，不下载浏览器

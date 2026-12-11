@@ -4,10 +4,11 @@
   'use strict';
   var $ = function (s) { return document.querySelector(s); }, $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
   var QS = new URLSearchParams(location.search), CR = window.CREDITS || {};
-  var LS_CUR = 'sdl_current', LS_SAVED = 'sdl_saved', LS_HELP = 'sdl_help_seen', LS_TASKS = 'sdl_tasks';
+  var LS_CUR = 'sdl_current', LS_SAVED = 'sdl_saved', LS_HELP = 'sdl_help_seen', LS_TASKS = 'sdl_tasks', LS_BOARDS = 'sdl_boards', LS_SPEED = 'sdl_speed', LS_SIDE = 'sdl_side';
+  var NOSAVE = QS.has('selftest') || QS.has('shot');      // 自检和截图时不动浏览器里存的画板
 
   var S = { mode: 'watch', view: 'cld', model: null, run: null, runB: null, runBLabel: '', cursor: 1, cursorIdx: 0, panel: 'eq', tasks: {}, ended: false,
-            errors: {}, loopHi: null, watch: { playing: true, idx: 0, phase: 0, timer: null, speed: 1 }, anim: null, restored: false, pushes: 0, phasePair: null, derived: null };
+            errors: {}, loopHi: null, watch: { playing: true, idx: 0, phase: 0, timer: null, speed: 1 }, anim: null, restored: false, pushes: 0, phasePair: null, derived: null, needFit: {}, speed: 1, sideOpen: { board: true, big: true, answer: true } };
   var TOUCH = { touch: false, touchp: false, touchl: false };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -29,6 +30,7 @@
   function paramsOf(m) { var o = {}; (m.elements || []).forEach(function (e) { if (e.type === 'param') o[e.id] = +e.value; }); return o; }
   function loadModel(m, keepView, noHist) {
     S.model = m;
+    if (!noHist) S.needFit = { cld: true, sfd: true };
     m.time = m.time || { start: 0, end: 50, dt: 0.25, method: 'euler' };
     m.cld = m.cld || { nodes: [], edges: [] }; m.plots = m.plots || {}; m.elements = m.elements || [];
     S.runB = null; S.runBLabel = ''; S.loopHi = null; S.phasePair = null; S.cursor = 1;
@@ -37,11 +39,13 @@
     $('#model-src').textContent = m.source ? ('来源：' + (m.chapter ? '第 ' + m.chapter + ' 讲 · ' : '') + m.source) : '自建模型';
     if (!keepView) setView(m.cld.nodes.length ? S.view : 'sfd');
     renderOpts(); renderExplain(); runModel(); renderEditor();
-    cld.fit(); sfd.fit();
+    fitVisible();
     if (!noHist) histReset();
+    sideMark();
     S.mc = null;
     scheduleAutosave();
   }
+  function fitVisible() { if (S.needFit[S.view]) { (S.view === 'cld' ? cld : sfd).fit(); S.needFit[S.view] = false; } }
   function loadBuiltin(id) { var m = SDModels.get(id); if (m) loadModel(m); return m; }
 
   function setStatus(h) { var el = $('#run-status'); if (el) el.innerHTML = h; }   // the status line only exists when the options area is shown (not in watch mode)
@@ -58,7 +62,7 @@
       setStatus((res.errors.length ? '<span class="bad">' + esc(res.errors[0].message) + '</span> ' : '') +
         '<span class="ok">' + (res.method === 'rk4' ? 'RK4' : '欧拉') + '，' + res.n + ' 步，dt = ' + fmt(res.dt) + '</span>');
     }
-    if (opts.sweep && S.run) sweepCursor(opts.sweepMs || 900); else setCursor(S.cursor);
+    if (opts.sweep && S.run) sweepCursor(opts.sweepMs || (QS.has('selftest') ? 900 : 2000 / S.speed)); else setCursor(S.cursor);
     S.derived = null;
     renderChart(); renderPanel(); checkTasks();
     return res;
@@ -86,7 +90,10 @@
   }
 
   function onModelEdited(fromSfd) {
-    if (S.model.builtin) { S.model.builtin = null; S.model.name = S.model.name.replace(/（已修改）$/, '') + '（已修改）'; $('#model-name').textContent = S.model.name; }
+    if (S.model.builtin) {                                  // 改了内置案例：自动另存成「我的画板」里的一块，原案例不动
+      S.model.builtin = null; S.model.name = S.model.name.replace(/（已修改）$/, '') + '（已修改）'; $('#model-name').textContent = S.model.name;
+      if (!S.model.boardId) { S.model.boardId = uid(); boardUpsert(S.model); toast('已另存到左侧「我的画板」，原案例不受影响', 2400); }
+    }
     if (fromSfd) { renderOpts(); runModel(); renderEditor(); } else renderLoops();
     scheduleAutosave(); histSoon(); checkTasks();
   }
@@ -109,7 +116,128 @@
     toast(d < 0 ? '已撤销' : '已重做', 900); return true;
   }
   var autosaveT = null;
-  function scheduleAutosave() { clearTimeout(autosaveT); autosaveT = setTimeout(function () { lsSet(LS_CUR, JSON.stringify(S.model)); }, 400); }
+  function scheduleAutosave() { clearTimeout(autosaveT); autosaveT = setTimeout(function () { if (S.model.boardId) boardUpsert(S.model); lsSet(LS_CUR, JSON.stringify(S.model)); }, 400); }
+
+  /* ------------------------------------------------------------------ 我的画板（存在这个浏览器里；左侧目录最上面一组） */
+  function uid() { return 'b' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
+  var BOARDS = (function () {
+    var b = null;
+    if (!NOSAVE) {
+      try { b = JSON.parse(lsGet(LS_BOARDS) || 'null'); } catch (e) { b = null; }
+      if (!Array.isArray(b)) {                              // 旧版「保存到浏览器」的模型搬过来
+        b = [];
+        try { JSON.parse(lsGet(LS_SAVED) || '[]').forEach(function (x) { if (x && x.model) { var id = uid() + b.length; x.model.boardId = id; b.push({ id: id, name: x.name || x.model.name, model: x.model, at: x.at }); } }); } catch (e2) { b = []; }
+      }
+    }
+    return b || [];
+  })();
+  function boardsSave() { if (NOSAVE) return true; var ok = lsSet(LS_BOARDS, JSON.stringify(BOARDS)); if (!ok && !boardsSave.warned) { boardsSave.warned = true; toast('浏览器不允许保存（隐私模式或空间满了），请用「下载 .json」', 3200); } return ok; }
+  function boardGet(id) { return BOARDS.filter(function (b) { return b.id === id; })[0] || null; }
+  function boardUpsert(m) {
+    var b = boardGet(m.boardId), fresh = !b, renamed = b && b.name !== m.name;
+    if (!b) { b = { id: m.boardId }; BOARDS.unshift(b); }
+    b.name = m.name || '未命名画板'; b.model = copyModel(m); b.at = new Date().toISOString();
+    boardsSave(); if (fresh || renamed) renderSide();
+    return b;
+  }
+  function newBoard(model, name) {
+    var m = model ? copyModel(model) : SDModels.blank(), n = BOARDS.length + 1;
+    m.builtin = null; m.boardId = uid(); m.name = name || ('新画板 ' + n);
+    if (!model) { m.source = '自建'; }
+    boardUpsert(m); loadModel(m); if (S.mode !== 'build') setMode('build');
+    return m;
+  }
+  function boardOpen(id) { var b = boardGet(id); if (!b) return null; var m = copyModel(b.model); m.boardId = b.id; m.builtin = null; if (S.mode !== 'build') setMode('build'); loadModel(m); return m; }
+  function boardRename(id, name) {
+    var b = boardGet(id); if (!b || !name) return false;
+    b.name = name; b.model.name = name; if (S.model.boardId === id) { S.model.name = name; $('#model-name').textContent = name; renderExplain(); }
+    boardsSave(); renderSide(); return true;
+  }
+  function boardDelete(id) {
+    var n = BOARDS.length; BOARDS = BOARDS.filter(function (b) { return b.id !== id; });
+    if (BOARDS.length === n) return false;
+    boardsSave();
+    if (S.model.boardId === id) { clearTimeout(autosaveT); loadBuiltin(SDModels.all[0].id); }
+    renderSide(); return true;
+  }
+
+  /* ------------------------------------------------------------------ 左侧目录：我的画板 + 按用途分好类的全部案例 */
+  var CATS = [
+    { key: 'big', title: '扩展 · 大型综合案例', tip: '课外的大模型：变量多、回路多，适合当期末作业的样板' },
+    { key: 'answer', title: '讲义思考题 · 参考答案', tip: '讲义里每道「想一想 / 课堂练习」各有一个模型当答案' },
+    { key: 'arch', title: '知识点 · 八个系统基模', tip: '八个常见剧本，各一张回路图加一个能跑的模型' },
+    { key: 'fig', title: '知识点 · 讲义图表与模拟器', tip: '讲义上的原图和带滑块的小模拟器' },
+    { key: 'case', title: '课堂案例 · 讲义点到的例子', tip: '讲义里一句话带过的例子，这里展开成完整模型' },
+    { key: 'easy', title: '入门 · 简单小模型', tip: '只有三五个元素，适合第一次上手' },
+    { key: 'course', title: '课程 16 讲 · 经典模型', tip: 'SIR、Bass、啤酒游戏、世界模型……' }
+  ];
+  function catOf(m) {
+    if (m.kind === 'big') return 'big';
+    if (m.q || m.kind === 'answer') return 'answer';
+    if (m.kind === 'arch' || m.kind === 'fig' || m.kind === 'case') return m.kind;
+    return (m.elements || []).length <= 6 ? 'easy' : 'course';
+  }
+  function levelOf(m) { var n = (m.elements || []).length; return m.kind === 'big' || n > 22 ? '大型' : n > 9 ? '进阶' : '入门'; }
+  function renderSide() {
+    var box = $('#side-list'); if (!box) return;
+    var q = ($('#side-q').value || '').trim().toLowerCase(), cur = S.model ? (S.model.boardId || S.model.builtin) : null;
+    var hit = function (t) { return !q || String(t).toLowerCase().indexOf(q) >= 0; };
+    var sec = function (key, title, tip, items, empty) {
+      var open = q ? items.length > 0 : !!S.sideOpen[key];
+      return '<details class="s-sec" data-key="' + key + '"' + (open ? ' open' : '') + '><summary' + (tip ? ' data-tip="' + esc(tip) + '"' : '') + '>' + esc(title) + '<span class="n">' + items.length + '</span></summary>' +
+        (items.join('') || '<div class="s-empty">' + esc(empty || '没有匹配的') + '</div>') + '</details>';
+    };
+    var h = sec('board', '我的画板', '你新建的、改过的、导入的模型，自动存在这个浏览器里', BOARDS.filter(function (b) { return hit(b.name); }).map(function (b) {
+      return '<div class="s-item k-board' + (cur === b.id ? ' on' : '') + '" data-board="' + esc(b.id) + '" role="button" tabindex="0"><span class="dot"></span><span class="nm">' + esc(b.name) + '</span>' +
+        '<span class="act"><span data-do="rename" data-tip="改名">✎</span><span data-do="copy" data-tip="复制一份">⧉</span><span data-do="del" data-tip="删除">✕</span></span></div>';
+    }), q ? '没有匹配的画板' : '还没有。点上面的「新建画板」，或者打开任何一个案例动手改，它会自动存到这里。');
+    var by = {}; CATS.forEach(function (c) { by[c.key] = []; });
+    SDModels.all.forEach(function (m) {
+      if (!hit(m.name + ' ' + (m.about || '') + ' ' + (m.q || '') + ' ' + (m.source || ''))) return;
+      var k = catOf(m);
+      by[k].push('<div class="s-item k-' + (m.kind || 'course') + (cur === m.id ? ' on' : '') + '" data-id="' + esc(m.id) + '" role="button" tabindex="0" data-tip="' + esc((m.q && k === 'answer' ? m.q + '　' : '') + (m.source || '')) + '"><span class="dot"></span><span class="nm">' + esc(m.name) + '</span><span class="lv">' + levelOf(m) + '</span></div>');
+    });
+    CATS.forEach(function (c) { h += sec(c.key, c.title, c.tip, by[c.key]); });
+    box.innerHTML = h;
+  }
+  function sideMark() {
+    var cur = S.model ? (S.model.boardId || S.model.builtin) : null, found = null;
+    $$('#side-list .s-item').forEach(function (el) { var on = !!cur && (el.dataset.board === cur || el.dataset.id === cur); el.classList.toggle('on', on); if (on) found = el; });
+    if (found) { var d = found.closest('details'); if (d && !d.open) { d.open = true; S.sideOpen[d.dataset.key] = true; } if (found.scrollIntoView && !QS.has('selftest')) found.scrollIntoView({ block: 'nearest' }); }
+  }
+  (function () {
+    var box = $('#side-list'); if (!box) return;
+    box.addEventListener('toggle', function (ev) { var d = ev.target; if (d && d.dataset && d.dataset.key && !$('#side-q').value) S.sideOpen[d.dataset.key] = d.open; }, true);
+    var act = function (ev) {
+      var it = ev.target.closest('.s-item'); if (!it) return;
+      var doIt = ev.target.closest('[data-do]'), id = it.dataset.board;
+      if (doIt && id) {
+        var b = boardGet(id), k = doIt.dataset.do; if (!b) return;
+        if (k === 'rename') { var nm = window.prompt('画板的名字：', b.name); if (nm && nm.trim()) boardRename(id, nm.trim()); }
+        if (k === 'copy') newBoard(b.model, b.name + ' 副本');
+        if (k === 'del' && window.confirm('删除画板「' + b.name + '」？删了就找不回来了（可以先「下载 .json」留个底）。')) boardDelete(id);
+        return;
+      }
+      if (id) boardOpen(id); else { if (S.mode !== 'build') setMode('build'); loadBuiltin(it.dataset.id); }
+    };
+    box.addEventListener('click', act);
+    box.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.classList.contains('s-item')) act(ev); });
+    $('#side-q').addEventListener('input', renderSide);
+    $('#side-new').addEventListener('click', function () { newBoard(); setView('sfd'); toast('空白画板：把上面工具栏里的「存量」「流量」拖到画布上', 2600); });
+    var setSide = function (on) { document.body.classList.toggle('side-off', !on); if (!NOSAVE) lsSet(LS_SIDE, on ? '1' : '0'); setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 30); };
+    $('#btn-side').addEventListener('click', function () { setSide(document.body.classList.contains('side-off')); });
+    var pref = NOSAVE ? null : lsGet(LS_SIDE);
+    if (pref === '0' || (pref == null && window.innerWidth < 1180)) document.body.classList.add('side-off');
+  })();
+
+  /* ------------------------------------------------------------------ 动画速度（回路图转圈、曲线扫过、自动演示） */
+  function setSpeed(v, keep) {
+    S.speed = [0.5, 1, 2].indexOf(+v) >= 0 ? +v : 1;
+    cld.speed = NOSAVE ? 1 : 0.5 * S.speed;                 // 「中」是旧版的一半
+    $('#sel-speed').value = String(S.speed); if (keep && !NOSAVE) lsSet(LS_SPEED, String(S.speed));
+  }
+  $('#sel-speed').addEventListener('change', function () { setSpeed(this.value, true); });
+  setSpeed(NOSAVE ? 1 : lsGet(LS_SPEED) || 1);
 
   /* ------------------------------------------------------------------ 视图 */
   function setView(v) {
@@ -120,33 +248,93 @@
     document.body.classList.toggle('v-cld', v === 'cld'); document.body.classList.toggle('v-sfd', v === 'sfd');
     hint('');
     renderTools(); renderEditor(); renderLoops();
+    fitVisible();
     if (v === 'cld') cld.render(); else sfd.render();
   }
+  /* 工具栏：每个工具一个小图标；带 create 的可以直接从工具栏拖到画布上 */
   var TOOLS = {
-    cld: [['select', '选择 / 拖动'], ['node', '加变量'], ['link', '连线'], ['delete', '删除']],
-    sfd: [['select', '选择 / 拖动'], ['stock', '加存量'], ['flow', '加流量'], ['aux', '加辅助变量'], ['param', '加参数'], ['lookup', '加查表'], ['delete', '删除']]
+    cld: [['select', '选择', '选中、拖动；拖空白处平移，滚轮缩放'], ['node', '变量', '拖到画布上，或点一下再点画布：放一个变量', 1], ['link', '连线', '从一个变量拖到另一个变量；点连线切换 + / −'], ['delete', '删除', '点要删除的变量或连线']],
+    sfd: [['select', '选择', '选中、拖动；拖空白处平移，滚轮缩放'], ['stock', '存量', '拖到画布上：一个会累积的量（水位、人数、存款）', 1], ['flow', '流量', '拖到画布上放一条流量；或点一下，再依次点来源存量和目标存量', 1],
+          ['aux', '辅助变量', '拖到画布上：一个中间算式', 1], ['param', '参数', '拖到画布上：一个常数，自动变成右边的滑块', 1], ['lookup', '查表', '拖到画布上：一条手画的 x–y 曲线，方程里写 表名(x)', 1], ['delete', '删除', '点要删除的元素']]
   };
+  var IC = {
+    select: '<path d="M3.5 2.5l8.5 4-3.4 1.2 2 3.6-1.6.9-2.1-3.6L4.4 11z" fill="currentColor" stroke="none"/>',
+    stock: '<rect x="2" y="4" width="12" height="8" rx="2"/><path d="M2 6.5h12" opacity=".55"/>',
+    flow: '<path d="M1 8h3.5M11.5 8H15M13 6l2 2-2 2"/><path d="M5 5.2l6 5.6V5.2l-6 5.6z"/>',
+    aux: '<circle cx="8" cy="8" r="5"/>',
+    param: '<path d="M8 2.5L13.5 8 8 13.5 2.5 8z"/>',
+    lookup: '<path d="M2.5 2.5v11h11"/><path d="M4 11.5c3.2-.2 3.6-6.2 8.8-7"/>',
+    'delete': '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>',
+    node: '<rect x="1.5" y="5" width="13" height="6" rx="3"/>',
+    link: '<path d="M3 12.5C3.5 6 8.5 3.5 13 4.5"/><path d="M10.4 2.6L13.2 4.5l-2 2.6"/>',
+    undo: '<path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/>',
+    redo: '<path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5h-7a3.5 3.5 0 0 0 0 7H9"/>',
+    fit: '<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>',
+    circle: '<circle cx="8" cy="8" r="5.5" stroke-dasharray="2.3 2.3"/>',
+    push: '<path d="M5 3l8 5-8 5z" fill="currentColor"/>',
+    max: '<path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9"/>',
+    stop: '<path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.2"/><path d="M3 2.3v3.2h3.2"/>',
+    derive: '<circle cx="4" cy="4" r="2"/><circle cx="12" cy="12" r="2"/><path d="M6 4h4a2 2 0 0 1 2 2v4"/>'
+  };
+  function ic(k) { return '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[k] || '') + '</svg>'; }
   function renderTools() {
     var box = $('#stage-tools'), ed = S.view === 'cld' ? cld : sfd;
+    document.body.classList.remove('tool-create');
     if (S.mode === 'watch') { box.innerHTML = ''; return; }
     var cur = ed.tool();
-    box.innerHTML = TOOLS[S.view].map(function (t) { return '<button class="tool' + (cur === t[0] ? ' on' : '') + '" data-tool="' + t[0] + '">' + t[1] + '</button>'; }).join('') +
-      '<button class="tool" data-act="undo" title="撤销（Ctrl+Z）">↶ 撤销</button><button class="tool" data-act="redo" title="重做（Ctrl+Y）">↷ 重做</button><button class="tool" data-act="fit">适应视图</button>' +
-      (S.view === 'cld' ? '<button class="tool" data-act="circle">圆形布局</button><button class="tool go" data-act="push">推一下</button><button class="tool" data-act="stop">复位</button>'
-                        : '<button class="tool" data-act="derive">从方程生成回路图</button>');
+    var act = function (a, label, tip, cls) { return '<button class="tool' + (cls || '') + '" data-act="' + a + '" data-tip="' + tip + '">' + ic(a) + '<span>' + label + '</span></button>'; };
+    document.body.classList.toggle('tool-create', TOOLS[S.view].some(function (t) { return t[0] === cur && t[3]; }));
+    box.innerHTML = TOOLS[S.view].map(function (t) { return '<button class="tool t-' + t[0] + (cur === t[0] ? ' on' : '') + '" data-tool="' + t[0] + '"' + (t[3] ? ' data-create="1"' : '') + ' data-tip="' + t[2] + '">' + ic(t[0]) + '<span>' + t[1] + '</span></button>'; }).join('') +
+      '<span class="tsep"></span>' + act('undo', '撤销', '撤销（Ctrl+Z）') + act('redo', '重做', '重做（Ctrl+Y）') + act('fit', '适应', '把整张图缩放到正好放进画布') + act('max', document.body.classList.contains('cmax') ? '还原' : '放大画布', '把画布放大到占满右边（大型案例看得清）；再点一次还原') +
+      '<span class="tsep"></span>' +
+      (S.view === 'cld' ? act('circle', '圆形布局', '把变量排成一个圆') + act('push', '推一下', '给选中的变量一个扰动，看信号沿回路转圈（双击变量也行）', ' go') + act('stop', '复位', '停下动画，回到原位')
+                        : act('derive', '生成回路图', '按方程自动推出因果回路图'));
   }
+  /* 从工具栏把元素拖到画布上：松手的地方就是位置 */
+  function dropCreate(type, x, y) {
+    var el;
+    if (S.view === 'cld') { el = cld.dropAt(x, y); cld.setTool('select'); if (el && el.id) cld.select({ type: 'node', id: el.id }); onModelEdited(); renderLoops(); }
+    else { el = sfd.dropAt(type, x, y); sfd.setTool('select'); if (el && el.id) sfd.select(el.id); onModelEdited(true); }
+    renderTools(); renderEditor(); hint(''); histPush();
+    return el;
+  }
+  (function () {
+    var dg = null, ghost = null;
+    $('#stage-tools').addEventListener('pointerdown', function (ev) {
+      var b = ev.target.closest('.tool[data-create]'); if (!b || ev.button || ev.pointerType === 'touch') return;
+      dg = { type: b.dataset.tool, x: ev.clientX, y: ev.clientY, on: false, html: b.innerHTML };
+    });
+    window.addEventListener('pointermove', function (ev) {
+      if (!dg) return;
+      if (!dg.on && Math.abs(ev.clientX - dg.x) + Math.abs(ev.clientY - dg.y) > 8) {
+        dg.on = true; ghost = document.createElement('div'); ghost.id = 'drag-ghost'; ghost.innerHTML = dg.html + '<span>　松手放下</span>'; document.body.appendChild(ghost);
+      }
+      if (dg.on) { ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px'; ev.preventDefault(); }
+    });
+    window.addEventListener('pointerup', function (ev) {
+      if (!dg) return; var d = dg; dg = null; if (ghost) { ghost.remove(); ghost = null; }
+      if (!d.on) return;
+      var r = $(S.view === 'cld' ? '#stage-cld' : '#stage-sfd').getBoundingClientRect();
+      if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) dropCreate(d.type, ev.clientX, ev.clientY);
+    });
+  })();
   $('#stage-tools').addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
     var ed = S.view === 'cld' ? cld : sfd;
-    if (b.dataset.tool) { ed.setTool(b.dataset.tool); renderTools(); hint(b.dataset.tool === 'link' ? '连线：从一个变量拖到另一个变量（或先点起点再点终点）；点连线切换 + / −' : b.dataset.tool === 'node' ? '点画布空白处放一个变量' : b.dataset.tool === 'delete' ? '点要删除的元素' : b.dataset.tool === 'lookup' ? '点空白处放一张查表：在下面填 [[x,y],...]，方程里写 表名(x)' : ''); return; }
+    if (b.dataset.tool) { ed.setTool(b.dataset.tool); renderTools(); hint(b.dataset.tool === 'stock' || b.dataset.tool === 'aux' || b.dataset.tool === 'param' ? '点画布空白处放下（也可以直接从工具栏拖过来）' : b.dataset.tool === 'link' ? '连线：从一个变量拖到另一个变量（或先点起点再点终点）；点连线切换 + / −' : b.dataset.tool === 'node' ? '点画布空白处放一个变量' : b.dataset.tool === 'delete' ? '点要删除的元素' : b.dataset.tool === 'lookup' ? '点空白处放一张查表：在下面填 [[x,y],...]，方程里写 表名(x)' : ''); return; }
     if (b.dataset.act === 'undo') histGo(-1);
     if (b.dataset.act === 'redo') histGo(1);
     if (b.dataset.act === 'fit') ed.fit();
+    if (b.dataset.act === 'max') setMax(!document.body.classList.contains('cmax'));
     if (b.dataset.act === 'circle') { var c = SDModels.circleLayout({ nodes: S.model.cld.nodes.map(function (n) { return { id: n.id, name: n.name }; }), edges: S.model.cld.edges }); S.model.cld.nodes = c.nodes; cld.setModel(S.model.cld); cld.fit(); scheduleAutosave(); histSoon(); }
     if (b.dataset.act === 'push') doPush();
     if (b.dataset.act === 'stop') cld.reset();
     if (b.dataset.act === 'derive') deriveCld();
   });
+  function setMax(on) {
+    document.body.classList.toggle('cmax', !!on); renderTools();
+    setTimeout(function () { S.needFit = { cld: true, sfd: true }; fitVisible(); window.dispatchEvent(new Event('resize')); }, 40);
+  }
   function doPush() {
     var sel = cld.selected(), id = sel && sel.type === 'node' ? sel.id : (S.model.cld.nodes[0] && S.model.cld.nodes[0].id);
     if (!id) { toast('回路图里还没有变量'); return false; }
@@ -175,20 +363,20 @@
     var m = S.model, box = $('#opts');
     if (S.mode === 'watch') { box.hidden = true; return; }
     box.hidden = false;
-    var lib = SDModels.list(), chapters = {}, pages = {};
-    lib.forEach(function (x) { if (x.page) (pages[x.page] = pages[x.page] || []).push(x); else (chapters[x.chapter] = chapters[x.chapter] || []).push(x); });
+    var lib = SDModels.list(), chapters = {}, pages = {}, bigs = [];
+    lib.forEach(function (x) { if (x.kind === 'big') bigs.push(x); else if (x.page) (pages[x.page] = pages[x.page] || []).push(x); else (chapters[x.chapter] = chapters[x.chapter] || []).push(x); });
     var optOf = function (x) { return '<option value="' + x.id + '"' + (m.builtin === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; };
-    var saved = savedList();
     var html = '<div class="opt-row"><button class="btn small lib-btn" id="b-lib">📚 案例库</button><select id="model-select">' +
       '<option value="">— 选一个内置案例 —</option>' +
+      (bigs.length ? '<optgroup label="扩展 · 大型综合案例">' + bigs.map(optOf).join('') + '</optgroup>' : '') +
       Object.keys(pages).sort(function (a, b) { return a - b; }).map(function (pg) {
         return '<optgroup label="讲义第 ' + pg + ' 页">' + pages[pg].map(optOf).join('') + '</optgroup>';
       }).join('') +
       Object.keys(chapters).sort(function (a, b) { return a - b; }).map(function (ch) {
         return '<optgroup label="课程第 ' + ch + ' 讲">' + chapters[ch].map(optOf).join('') + '</optgroup>';
       }).join('') +
-      (saved.length ? '<optgroup label="我保存的">' + saved.map(function (s, i) { return '<option value="saved:' + i + '">' + esc(s.name) + '</option>'; }).join('') + '</optgroup>' : '') +
-      '</select><button class="btn small" id="b-new">新建空白</button><button class="btn small" id="b-rename" title="改模型的名字和说明">改名 / 说明</button></div>';
+      (BOARDS.length ? '<optgroup label="我的画板">' + BOARDS.map(function (b) { return '<option value="board:' + esc(b.id) + '"' + (m.boardId === b.id ? ' selected' : '') + '>' + esc(b.name) + '</option>'; }).join('') + '</optgroup>' : '') +
+      '</select><button class="btn small" id="b-new">新建画板</button><button class="btn small" id="b-rename" title="改模型的名字和说明">改名 / 说明</button></div>';
     if (m.presets && m.presets.length) {
       html += '<div class="opt-row"><span class="lab">预设</span>' + m.presets.map(function (p, i) { return '<button class="preset" data-preset="' + i + '" title="' + esc(p.note || '') + '">' + esc(p.name) + '</button>'; }).join('') + '</div>';
     }
@@ -213,18 +401,18 @@
     html += '<div class="opt-row" id="cld-row"><span class="lab">回路强度</span><input type="range" id="gain" min="0.3" max="2" step="0.05" value="' + cld.gain + '"><span class="ms" id="gain-v">' + cld.gain.toFixed(2) + '</span>' +
       '<span class="desc">推一下后：增强回路越转越大、调节回路回到原位、带延迟的调节回路振荡（双击变量也能推）</span></div>';
     html += '<div class="opt-row" id="file-row"><button class="btn small" id="b-download">下载 .json</button><button class="btn small" id="b-open">打开 .json</button>' +
-      '<button class="btn small" id="b-save">保存到浏览器</button><button class="btn small" id="b-png">导出 PNG</button><button class="btn small" id="b-md">导出方程表 .md</button><button class="btn small" id="b-csv" title="所有变量每一步的数值，可用 Excel 打开">导出数据 .csv</button>' +
+      '<button class="btn small" id="b-save" title="把现在这个模型另存成左侧「我的画板」里新的一块">另存为新画板</button><button class="btn small" id="b-png">导出 PNG</button><button class="btn small" id="b-md">导出方程表 .md</button><button class="btn small" id="b-csv" title="所有变量每一步的数值，可用 Excel 打开">导出数据 .csv</button>' +
       '<span class="desc">.json 存下整个模型（两张图的位置、方程、参数、预设）；在别的电脑上「打开 .json」或把文件拖进窗口就能完整复现。</span></div>';
     box.innerHTML = html;
     $('#model-select').addEventListener('change', function () {
       var v = this.value; if (!v) return;
-      if (v.indexOf('saved:') === 0) { var s = saved[+v.slice(6)]; if (s) loadModel(copyModel(s.model)); }
+      if (v.indexOf('board:') === 0) boardOpen(v.slice(6));
       else loadBuiltin(v);
     });
     $('#b-lib').addEventListener('click', function () { openLib(); });
     $('#b-rename').addEventListener('click', renameModel);
     $('#b-csv').addEventListener('click', exportCsv);
-    $('#b-new').addEventListener('click', function () { loadModel(SDModels.blank()); setView('cld'); toast('空白模型：左上角切「回路图 / 存量流量图」，用工具栏加元素'); });
+    $('#b-new').addEventListener('click', function () { newBoard(); setView('sfd'); toast('空白画板：把上面工具栏里的「存量」「流量」拖到画布上', 2600); });
     $$('#opts .preset').forEach(function (b) { b.addEventListener('click', function () { applyPreset(+b.dataset.preset); }); });
     $$('#params .prow').forEach(function (row) {
       var id = row.dataset.id, r = row.querySelector('.pr'), n = row.querySelector('.pn');
@@ -497,7 +685,7 @@
   });
 
   /* ------------------------------------------------------------------ 说明区 / 观看 / 练习 */
-  var KIND = { fig: '讲义图表', 'case': '讲义案例', arch: '系统基模', answer: '想一想 · 参考答案' };
+  var KIND = { fig: '讲义图表', 'case': '讲义案例', arch: '系统基模', answer: '想一想 · 参考答案', big: '扩展 · 大型综合案例' };
   function qaHtml(m) {
     var h = '';
     if (m.tips && m.tips.length) h += '<ul class="tips">' + m.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
@@ -513,7 +701,7 @@
       box.innerHTML = '<div class="opt-row"><button class="btn go" id="w-play">' + (S.watch.playing ? '暂停' : '播放') + '</button><button class="btn" id="w-prev">上一个</button><button class="btn" id="w-next">下一个</button>' +
         '<span class="lab">速度</span><select id="w-speed"><option value="1"' + (S.watch.speed === 1 ? ' selected' : '') + '>1×</option><option value="2"' + (S.watch.speed === 2 ? ' selected' : '') + '>2×</option><option value="0.5"' + (S.watch.speed === 0.5 ? ' selected' : '') + '>慢</option></select>' +
         '<span class="status">' + (S.watch.idx + 1) + ' / ' + SDModels.all.length + '</span></div>' +
-        '<p><b>' + esc(m.name) + '</b>　<span class="src">' + esc(m.chapter ? '第 ' + m.chapter + ' 讲 · ' + m.source : (m.page ? m.source + ' · ' + (KIND[m.kind] || '') : '')) + '</span></p><p>' + esc(m.about || '') + '</p>' +
+        '<p><b>' + esc(m.name) + '</b>　<span class="src">' + esc(m.chapter ? '第 ' + m.chapter + ' 讲 · ' + m.source : (m.kind ? m.source + ' · ' + (KIND[m.kind] || '') : '')) + '</span></p><p>' + esc(m.about || '') + '</p>' +
         (m.exercise ? '<p class="desc">推荐练习：' + esc(m.exercise) + '（切到「我来建」就能动手）</p>' : '');
       $('#w-play').addEventListener('click', function () { S.watch.playing = !S.watch.playing; if (S.watch.playing) watchStep(); else clearTimeout(S.watch.timer); renderExplain(); });
       $('#w-prev').addEventListener('click', function () { watchGo(S.watch.idx - 1); });
@@ -522,15 +710,15 @@
       return;
     }
     if (S.mode === 'practice') { renderTasks(); return; }
-    box.innerHTML = '<p><b>' + esc(m.name) + '</b>' + (m.chapter ? '　<span class="src">第 ' + m.chapter + ' 讲 · ' + esc(m.source) + '</span>' : m.page ? '　<span class="src">' + esc(m.source) + ' · ' + (KIND[m.kind] || '') + '</span>' : '') + '</p>' +
+    box.innerHTML = '<p><b>' + esc(m.name) + '</b>' + (m.chapter ? '　<span class="src">第 ' + m.chapter + ' 讲 · ' + esc(m.source) + '</span>' : m.kind ? '　<span class="src">' + esc(m.source) + ' · ' + (KIND[m.kind] || '') + '</span>' : '') + '</p>' +
       (m.about ? '<p>' + esc(m.about) + '</p>' : '<p class="desc">自建模型：存量流量图里每个元素一个方程，参数自动变成滑块；回路图里画圈、推一下看它怎么转。</p>') +
       (m.exercise ? '<p class="desc"><b>推荐练习：</b>' + esc(m.exercise) + '</p>' : '') + qaHtml(m);
   }
 
   /* ------------------------------------------------------------------ 案例库 */
   function libCard(x) {
-    var badge = x.page ? (KIND[x.kind] || '讲义') : '课程模型';
-    return '<button class="lib-item k-' + (x.page ? x.kind : 'course') + '" data-id="' + esc(x.id) + '"><b>' + esc(x.name) + '</b><span class="badge">' + badge + '</span>' +
+    var badge = x.kind ? (KIND[x.kind] || '讲义') : '课程模型';
+    return '<button class="lib-item k-' + (x.kind || 'course') + '" data-id="' + esc(x.id) + '"><b>' + esc(x.name) + '</b><span class="badge">' + badge + '</span>' +
       '<span class="lib-about">' + esc(x.q && x.kind === 'answer' ? x.q : (x.about || '')) + '</span></button>';
   }
   function renderLib() {
@@ -563,14 +751,15 @@
     var name = window.prompt('模型的名字：', S.model.name || ''); if (name == null) return;
     var about = window.prompt('一两句话的说明（可留空）：', S.model.about || ''); if (about == null) about = S.model.about || '';
     S.model.name = name.trim() || '未命名模型'; S.model.about = about; S.model.builtin = null;
-    $('#model-name').textContent = S.model.name; renderExplain(); renderOpts(); scheduleAutosave(); histSoon();
+    if (!S.model.boardId) S.model.boardId = uid();
+    $('#model-name').textContent = S.model.name; boardUpsert(S.model); renderSide(); renderExplain(); renderOpts(); scheduleAutosave(); histSoon();
   }
   function watchGo(i) {
     clearTimeout(S.watch.timer);
     S.watch.idx = (i + SDModels.all.length) % SDModels.all.length; S.watch.phase = 0;
     watchStep();
   }
-  function dur(ms) { return QS.has('selftest') ? Math.min(ms, 150) : ms / S.watch.speed; }
+  function dur(ms) { return QS.has('selftest') ? Math.min(ms, 150) : ms / (S.watch.speed * S.speed); }
   function watchStep() {
     if (S.mode !== 'watch' || S.ended) return;
     clearTimeout(S.watch.timer);
@@ -580,16 +769,16 @@
       loadModel(m, true); setView('cld'); cld.reset(); cld.fit();
       caption('① 回路图：' + m.name + '。' + (m.about || ''));
       var pushId = m.watch && m.watch.push;
-      w.timer = setTimeout(function () { if (pushId && cld.nodeById(pushId)) { cld.select({ type: 'node', id: pushId }); cld.push(pushId, 1); startAnim(); caption('① 推一下「' + pushId + '」，看信号沿回路转圈：' + (m.watch.caption || '')); } }, dur(900));
+      w.timer = setTimeout(function () { if (pushId && cld.nodeById(pushId)) { cld.select({ type: 'node', id: pushId }); cld.push(pushId, 1); startAnim(); caption('① 推一下「' + pushId + '」，看信号沿回路转圈：' + (m.watch.caption || '')); } }, dur(1600));
       w.phase = 1;
-      w.timer2 = setTimeout(watchStep, dur(7500));
+      w.timer2 = setTimeout(watchStep, dur(13000));
     } else if (w.phase === 1) {
       setView('sfd'); sfd.fit(); cld.reset();
       m = S.model;
       caption('② 存量流量图：同一个模型的方程，跑出曲线（右边）。' + (m.exercise ? '试试：' + m.exercise : ''));
-      runModel({ sweep: true, sweepMs: dur(4000) });
+      runModel({ sweep: true, sweepMs: dur(7000) });
       w.phase = 2;
-      w.timer = setTimeout(watchStep, dur(6500));
+      w.timer = setTimeout(watchStep, dur(11500));
     } else {
       w.idx = (w.idx + 1) % SDModels.all.length; w.phase = 0;
       if (w.playing) watchStep();
@@ -646,15 +835,10 @@
   $$('.vtab').forEach(function (b) { b.addEventListener('click', function () { setView(b.dataset.view); }); });
 
   /* ------------------------------------------------------------------ 保存 / 载入 / 导出 */
-  function savedList() { try { return JSON.parse(lsGet(LS_SAVED) || '[]'); } catch (e) { return []; } }
   function saveToBrowser() {
-    var name = window.prompt('给这个模型起个名字：', S.model.name || '我的模型');
+    var name = window.prompt('给新画板起个名字：', (S.model.name || '我的模型').replace(/（已修改）$/, ''));
     if (!name) return;
-    var list = savedList().filter(function (s) { return s.name !== name; });
-    var m = copyModel(S.model); m.name = name; m.builtin = null;
-    list.unshift({ name: name, model: m, at: new Date().toISOString() });
-    if (!lsSet(LS_SAVED, JSON.stringify(list.slice(0, 30)))) { toast('浏览器不允许保存（隐私模式？），请用「下载 .json」'); return; }
-    S.model.name = name; $('#model-name').textContent = name; renderOpts(); toast('已保存到这个浏览器：' + name);
+    newBoard(S.model, name.trim()); toast('已另存为新画板：' + name.trim());
   }
   function download(name, blob) {
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
@@ -684,7 +868,7 @@
     return m;
   }
   function openText(text, fname) {
-    try { var m = normalizeModel(text); loadModel(m); if (S.mode === 'watch') setMode('build'); toast('已打开：' + (m.name || fname || '')); return true; }
+    try { var m = normalizeModel(text); m.builtin = null; m.boardId = uid(); boardUpsert(m); loadModel(m); if (S.mode === 'watch') setMode('build'); toast('已打开：' + (m.name || fname || '')); return true; }
     catch (e) { toast('打不开：' + (e.message || e), 3000); return false; }
   }
   function exportCsv() {
@@ -824,6 +1008,7 @@
   /* ------------------------------------------------------------------ 启动 */
   try { S.tasks = JSON.parse(lsGet(LS_TASKS) || '{}') || {}; } catch (e) { S.tasks = {}; }
   if (QS.has('selftest')) { S.tasks = {}; }
+  renderSide();
   loadBuiltin(SDModels.all[0].id);
   var startMode = QS.get('mode') || 'watch';
   if (QS.get('model')) loadBuiltin(QS.get('model'));
@@ -833,7 +1018,7 @@
   if (!QS.has('nohelp') && !QS.has('selftest') && !lsGet(LS_HELP)) toggleHelp(true);
 
   window.__sdl = { S: S, cld: cld, sfd: sfd, setMode: setMode, setView: setView, setPanel: setPanel, loadBuiltin: loadBuiltin, loadModel: loadModel, runModel: runModel, doPush: doPush,
-                   applyPreset: applyPreset, saveB: saveB, mdTable: mdTable, modelFile: modelFile, normalizeModel: normalizeModel, openText: openText, histGo: histGo, histPush: histPush, openLib: openLib, sensSweep: sensSweep, sensMC: sensMC, deriveCld: deriveCld, TASKS: TASKS, checkTasks: checkTasks, TOUCH: function () { return TOUCH; }, watchStep: watchStep, sheets: sheets };
+                   applyPreset: applyPreset, saveB: saveB, mdTable: mdTable, modelFile: modelFile, boards: function () { return BOARDS; }, newBoard: newBoard, boardOpen: boardOpen, boardRename: boardRename, boardDelete: boardDelete, renderSide: renderSide, dropCreate: dropCreate, setMax: setMax, setSpeed: setSpeed, catOf: catOf, CATS: CATS, normalizeModel: normalizeModel, openText: openText, histGo: histGo, histPush: histPush, openLib: openLib, sensSweep: sensSweep, sensMC: sensMC, deriveCld: deriveCld, TASKS: TASKS, checkTasks: checkTasks, TOUCH: function () { return TOUCH; }, watchStep: watchStep, sheets: sheets };
 
   /* ------------------------------------------------------------------ 截图场景 / 自检 */
   var shot = QS.get('shot');
@@ -925,6 +1110,23 @@
       log.push('library items ' + nlib);
       var th0 = Theme.get(); Theme.toggle(); if (Theme.get() === th0 || document.documentElement.getAttribute('data-theme') !== Theme.get()) throw new Error('theme toggle failed'); Theme.set(th0);
       log.push('theme ok');
+      // 左侧目录、我的画板、从工具栏拖出元素、动画速度
+      var nside = $$('#side-list .s-item[data-id]').length; if (nside !== SDModels.all.length) throw new Error('sidebar lists ' + nside + ' of ' + SDModels.all.length);
+      SDModels.all.forEach(function (x) { if (!CATS.some(function (c) { return c.key === catOf(x); })) throw new Error('no category for ' + x.id); });
+      var nb0 = BOARDS.length, nbm = newBoard(); setView('sfd');
+      if (BOARDS.length !== nb0 + 1 || !$('#side-list .s-item.on[data-board="' + nbm.boardId + '"]')) throw new Error('new board not listed / not marked');
+      var cr = $('#stage-sfd').getBoundingClientRect(), d1 = dropCreate('stock', cr.left + cr.width * 0.4, cr.top + cr.height * 0.5), d2 = dropCreate('flow', cr.left + cr.width * 0.6, cr.top + cr.height * 0.5);
+      if (!d1 || S.model.elements.length !== 2 || !d2) throw new Error('drag-create failed: ' + S.model.elements.length);
+      clearTimeout(autosaveT); boardUpsert(S.model); if (boardGet(nbm.boardId).model.elements.length !== 2) throw new Error('board not saved');
+      boardRename(nbm.boardId, '自检画板'); if (S.model.name !== '自检画板') throw new Error('board rename failed');
+      loadBuiltin('lec_bathtub'); sfd.addElement('aux', 500, 100); onModelEdited(true);
+      if (!S.model.boardId || BOARDS.length !== nb0 + 2) throw new Error('editing a built-in case did not fork a board');
+      var fork = S.model.boardId; boardOpen(nbm.boardId); if (S.model.elements.length !== 2) throw new Error('board reopen failed');
+      boardDelete(nbm.boardId); boardDelete(fork); if (BOARDS.length !== nb0 || S.model.boardId) throw new Error('board delete failed');
+      $('#side-q').value = '师傅'; renderSide(); var nhit = $$('#side-list .s-item[data-id]').length; $('#side-q').value = ''; renderSide(); if (nhit < 1 || nhit > 6) throw new Error('sidebar search: ' + nhit);
+      setSpeed(0.5); if (S.speed !== 0.5) throw new Error('speed'); setSpeed(1);
+      ['big_master', 'big_grad'].forEach(function (id) { var bm = loadBuiltin(id); if (!S.run || bm.elements.length < 40 || !(bm.cld.notes || []).length) throw new Error('big case broken: ' + id); setView('cld'); if (cld.loops().length < 5) throw new Error('too few loops in ' + id); setView('sfd'); });
+      log.push('sidebar ' + nside + ', boards, drag-create, big cases ok');
       loadBuiltin('lv'); setPanel('phase'); renderPanel();
       setMode('practice'); checkTasks(); log.push('tasks ' + Object.keys(S.tasks).length);
       document.body.classList.add('big'); renderChart();

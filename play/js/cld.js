@@ -21,7 +21,14 @@
   function TC(c) { return root.Theme ? root.Theme.c(c) : c; }
   var SV = root.StageView, Loops = root.Loops;
   var H = 1 / 60, TAU_N = 0.5, TAU_D = 2.0, LAMBDA = 0.8, HIST = Math.ceil(TAU_D / H) + 4;
-  var NODE_H = 36, FONT = 15;
+  var NODE_H = 38, FONT = 15;
+  var PAL = {
+    dark: { pos: '#ff9a7b', neg: '#62b8ff', unk: '#8a94a8', hi: '#ffc857', sel: '#ffffff', bg: '#0d111a', node: [31, 39, 66], nodeS: '#55648f', text: '#f1f3fa', hint: '#8a94a8',
+            noteBg: 'rgba(255,200,87,.10)', noteS: 'rgba(255,200,87,.45)', noteT: '#ffd98a', dotP: '#ff7a59', dotN: '#3fb4ff', rFill: 'rgba(255,154,123,.16)', bFill: 'rgba(98,184,255,.16)', rS: '#ff9a7b', bS: '#62b8ff', onHi: '#1a1400', np: [235, 92, 70], nn: [45, 135, 235], vp: '#ffb3a7', vn: '#9ad5ff', shadow: 'rgba(0,0,0,.5)' },
+    light: { pos: '#d9482b', neg: '#1668c7', unk: '#667085', hi: '#e08a00', sel: '#1b2333', bg: '#fbfcfe', node: [255, 255, 255], nodeS: '#aab4c8', text: '#1b2333', hint: '#667085',
+             noteBg: 'rgba(224,138,0,.10)', noteS: 'rgba(200,120,0,.45)', noteT: '#8a5a00', dotP: '#e2452a', dotN: '#1a7fdc', rFill: 'rgba(217,72,43,.10)', bFill: 'rgba(22,104,199,.10)', rS: '#d9482b', bS: '#1668c7', onHi: '#ffffff', np: [255, 160, 140], nn: [130, 190, 255], vp: '#c62828', vn: '#1565c0', shadow: 'rgba(30,40,80,.18)' }
+  };
+  function P() { return PAL[root.Theme && root.Theme.get() === 'light' ? 'light' : 'dark']; }
 
   function sat(x) { return 3 * Math.tanh(x / 3); }
 
@@ -65,7 +72,7 @@
     h = h || {};
     var cld = { nodes: [], edges: [] }, st = makeState(cld), loopsCache = null, hiLoop = null;
     var tool = 'select', sel = null, linkFrom = null, hover = null, dragNode = null, measureCtx = canvas.getContext('2d');
-    var self = { gain: 1.0, cld: cld };
+    var self = { gain: 1.0, cld: cld }, acc = 0;
 
     function nodeById(id) { for (var i = 0; i < cld.nodes.length; i++) if (cld.nodes[i].id === id) return cld.nodes[i]; return null; }
     function nodeW(nd) {
@@ -129,32 +136,54 @@
 
     /* ------------------------------------------------------------ 绘制 */
     function draw(ctx) {
-      var loops = self.loops();
+      var loops = self.loops(), c = P();
       var hiEdges = {};
       if (hiLoop != null && loops[hiLoop]) loops[hiLoop].edges.forEach(function (ei) { hiEdges[ei] = 1; });
       ctx.lineCap = 'round';
+      // 便签：写在图上的一句话（谚语、提示），不参与回路计算
+      (cld.notes || []).forEach(function (nt) {
+        ctx.font = 'italic 600 13px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        var w = ctx.measureText(nt.text).width + 18;
+        ctx.fillStyle = c.noteBg; ctx.strokeStyle = c.noteS; ctx.lineWidth = 1;
+        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(nt.x - w / 2, nt.y - 12, w, 24, 12); else ctx.rect(nt.x - w / 2, nt.y - 12, w, 24); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = c.noteT; ctx.fillText(nt.text, nt.x, nt.y + 1);
+      });
+      // 回路标签（画在最下面，不挡连线和变量）
+      loops.forEach(function (lp, i) {
+        if (loops.length > 10 && hiLoop !== i) return;          // 回路太多时只标出选中的那一个，免得徽标挤成一团
+        var cx = 0, cy = 0, n = 0;
+        lp.nodes.forEach(function (id) { var nd = nodeById(id); if (nd) { cx += nd.x; cy += nd.y; n++; } });
+        if (n < 2) { var nd0 = nodeById(lp.nodes[0]); if (!nd0) return; cx = nd0.x; cy = nd0.y - NODE_H - 30; n = 1; } else { cx /= n; cy /= n; }
+        var r = hiLoop === i ? 19 : 15, col = lp.sign > 0 ? c.rS : lp.sign < 0 ? c.bS : c.unk;
+        ctx.fillStyle = hiLoop === i ? c.hi : lp.sign > 0 ? c.rFill : lp.sign < 0 ? c.bFill : 'rgba(139,152,168,.2)';
+        ctx.strokeStyle = col; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, r + 5, -Math.PI * 0.2, Math.PI * 1.3); ctx.stroke();
+        var ea = Math.PI * 1.3; SV.arrowHead(ctx, cx + (r + 5) * Math.cos(ea), cy + (r + 5) * Math.sin(ea), ea + Math.PI / 2, 7, col);
+        ctx.fillStyle = hiLoop === i ? c.onHi : col; ctx.font = 'bold 13px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(lp.label, cx, cy + 0.5);
+      });
       // 边
       cld.edges.forEach(function (ed, ei) {
         var g = edgeGeom(ed); if (!g) return;
         var hi = hiEdges[ei], isSel = sel && sel.type === 'edge' && sel.index === ei;
-        ctx.strokeStyle = hi ? TC('#ffd54f') : isSel ? TC('#ffffff') : ed.sign < 0 ? TC('#7fb3ff') : ed.sign > 0 ? TC('#ffb199') : TC('#8b98a8');
-        ctx.lineWidth = hi || isSel ? 3.5 : 2.2;
+        var base = ed.sign < 0 ? c.neg : ed.sign > 0 ? c.pos : c.unk, col = hi ? c.hi : isSel ? c.sel : base;
+        ctx.strokeStyle = col; ctx.lineWidth = hi || isSel ? 3.6 : 2.3;
         ctx.setLineDash(ed.sign ? [] : [4, 4]);
-        ctx.beginPath(); ctx.moveTo(g.p0.x, g.p0.y); ctx.quadraticCurveTo(g.c.x, g.c.y, g.p1.x, g.p1.y); ctx.stroke(); ctx.setLineDash([]);
-        var tn = bezTan(g, 1), ang = Math.atan2(tn.y, tn.x);
-        SV.arrowHead(ctx, g.p1.x, g.p1.y, ang, 12, ctx.strokeStyle);
-        // 符号
-        var q = bez(g, 0.82), t2 = bezTan(g, 0.82), tl = Math.hypot(t2.x, t2.y) || 1, nx = -t2.y / tl, ny = t2.x / tl;
-        var side = g.self ? -1 : 1;
-        var sx = q.x + nx * 14 * side, sy = q.y + ny * 14 * side;
-        ctx.font = 'bold 16px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = TC('#0b1016'); ctx.beginPath(); ctx.arc(sx, sy, 10, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = ed.sign < 0 ? TC('#7fb3ff') : ed.sign > 0 ? TC('#ffb199') : TC('#8b98a8');
+        var tn = bezTan(g, 1), ang = Math.atan2(tn.y, tn.x), tip = { x: g.p1.x - 7 * Math.cos(ang), y: g.p1.y - 7 * Math.sin(ang) };
+        ctx.beginPath(); ctx.moveTo(g.p0.x, g.p0.y); ctx.quadraticCurveTo(g.c.x, g.c.y, tip.x, tip.y); ctx.stroke(); ctx.setLineDash([]);
+        SV.arrowHead(ctx, g.p1.x, g.p1.y, ang, 13, col);
+        // 符号：一个小圆牌
+        var q = bez(g, 0.8), t2 = bezTan(g, 0.8), tl = Math.hypot(t2.x, t2.y) || 1, nx = -t2.y / tl, ny = t2.x / tl;
+        var side = g.self ? -1 : 1, sx = q.x + nx * 15 * side, sy = q.y + ny * 15 * side;
+        ctx.fillStyle = c.bg; ctx.strokeStyle = base; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sx, sy, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.font = 'bold 15px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = base;
         ctx.fillText(ed.sign < 0 ? '−' : ed.sign > 0 ? '+' : '?', sx, sy + 0.5);
         // 延迟标记 ||
         if (ed.delay) {
           var m = bez(g, 0.5), tm = bezTan(g, 0.5), ml = Math.hypot(tm.x, tm.y) || 1, mx = -tm.y / ml, my = tm.x / ml;
-          ctx.strokeStyle = TC('#ffffff'); ctx.lineWidth = 2.5;
+          ctx.strokeStyle = c.bg; ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(m.x - tm.x / ml * 5, m.y - tm.y / ml * 5); ctx.lineTo(m.x + tm.x / ml * 5, m.y + tm.y / ml * 5); ctx.stroke();
+          ctx.strokeStyle = col; ctx.lineWidth = 2.6;
           [-4, 4].forEach(function (off) {
             var ox = m.x + tm.x / ml * off, oy = m.y + tm.y / ml * off;
             ctx.beginPath(); ctx.moveTo(ox - mx * 8, oy - my * 8); ctx.lineTo(ox + mx * 8, oy + my * 8); ctx.stroke();
@@ -162,58 +191,55 @@
         }
         // 信号点
         st.dots[ei].forEach(function (d) {
-          var pt = bez(g, d.pos);
-          ctx.globalAlpha = Math.min(1, 0.35 + d.amp);
-          ctx.fillStyle = d.sign < 0 ? TC('#4fc3f7') : TC('#ff6b6b');
-          ctx.beginPath(); ctx.arc(pt.x, pt.y, 5 + 3 * Math.min(1, d.amp), 0, Math.PI * 2); ctx.fill();
+          var pt = bez(g, d.pos), rr = 5 + 3 * Math.min(1, d.amp), dc = d.sign < 0 ? c.dotN : c.dotP;
+          ctx.globalAlpha = 0.22; ctx.fillStyle = dc; ctx.beginPath(); ctx.arc(pt.x, pt.y, rr + 5, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = Math.min(1, 0.45 + d.amp); ctx.beginPath(); ctx.arc(pt.x, pt.y, rr, 0, Math.PI * 2); ctx.fill();
           ctx.globalAlpha = 1;
         });
       });
       // 正在连线的预览
-      if (linkFrom && hover) { var a = nodeById(linkFrom); if (a) { ctx.strokeStyle = TC('#ffd54f'); ctx.setLineDash([6, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(hover.x, hover.y); ctx.stroke(); ctx.setLineDash([]); } }
-      // 回路标签
-      loops.forEach(function (lp, i) {
-        var cx = 0, cy = 0, n = 0;
-        lp.nodes.forEach(function (id) { var nd = nodeById(id); if (nd) { cx += nd.x; cy += nd.y; n++; } });
-        if (n < 2) { var nd0 = nodeById(lp.nodes[0]); if (!nd0) return; cx = nd0.x; cy = nd0.y - NODE_H - 30; n = 1; } else { cx /= n; cy /= n; }
-        if (n === 2) { var a2 = nodeById(lp.nodes[0]), b2 = nodeById(lp.nodes[1]); if (a2 && b2) { var dx = b2.x - a2.x, dy = b2.y - a2.y, L = Math.hypot(dx, dy) || 1; cx += -dy / L * 0; cy += dx / L * 0; } }
-        var r = hiLoop === i ? 19 : 15;
-        ctx.fillStyle = hiLoop === i ? TC('#ffd54f') : lp.sign > 0 ? 'rgba(255,138,101,.18)' : lp.sign < 0 ? 'rgba(79,195,247,.18)' : 'rgba(139,152,168,.2)';
-        ctx.strokeStyle = lp.sign > 0 ? TC('#ff8a65') : lp.sign < 0 ? TC('#4fc3f7') : TC('#8b98a8'); ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        // 环形箭头
-        ctx.beginPath(); ctx.arc(cx, cy, r + 5, -Math.PI * 0.2, Math.PI * 1.3); ctx.stroke();
-        var ea = Math.PI * 1.3; SV.arrowHead(ctx, cx + (r + 5) * Math.cos(ea), cy + (r + 5) * Math.sin(ea), ea + Math.PI / 2, 7, ctx.strokeStyle);
-        ctx.fillStyle = hiLoop === i ? TC('#1a1400') : ctx.strokeStyle; ctx.font = 'bold 13px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(lp.label, cx, cy + 0.5);
-      });
+      if (linkFrom && hover) { var a = nodeById(linkFrom); if (a) { ctx.strokeStyle = c.hi; ctx.setLineDash([6, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(hover.x, hover.y); ctx.stroke(); ctx.setLineDash([]); } }
       // 节点
       cld.nodes.forEach(function (nd, i) {
         var s = nodeScale(i), w = nodeW(nd) * s, hh = NODE_H * s, v = Math.tanh(st.x[i] || 0);
         var isSel = sel && sel.type === 'node' && sel.id === nd.id, isLink = linkFrom === nd.id;
-        var lt = root.Theme && root.Theme.get() === 'light';
-        var base = lt ? [233, 238, 245] : [30, 40, 56], pos = lt ? [255, 150, 130] : [230, 80, 70], neg = lt ? [120, 185, 255] : [40, 130, 230];
-        var col = v >= 0 ? pos : neg, k = Math.abs(v);
-        var rgb = base.map(function (b, j) { return Math.round(b + (col[j] - b) * k); });
+        var col = v >= 0 ? c.np : c.nn, k = Math.abs(v);
+        var rgb = c.node.map(function (b, j) { return Math.round(b + (col[j] - b) * k); });
+        ctx.shadowColor = c.shadow; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
         ctx.fillStyle = 'rgb(' + rgb.join(',') + ')';
-        ctx.strokeStyle = isSel || isLink ? TC('#ffd54f') : TC('#5c6f8a'); ctx.lineWidth = isSel || isLink ? 3 : 1.5;
-        SV.roundRect(ctx, nd.x - w / 2, nd.y - hh / 2, w, hh, hh / 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = TC('#eef3f8'); ctx.font = 'bold ' + Math.round(FONT * (0.9 + 0.1 * s)) + 'px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        SV.roundRect(ctx, nd.x - w / 2, nd.y - hh / 2, w, hh, hh / 2); ctx.fill();
+        ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.strokeStyle = isSel || isLink ? c.hi : c.nodeS; ctx.lineWidth = isSel || isLink ? 3 : 1.5; ctx.stroke();
+        ctx.fillStyle = c.text; ctx.font = 'bold ' + Math.round(FONT * (0.9 + 0.1 * s)) + 'px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(nd.name || nd.id, nd.x, nd.y + 1);
         if (k > 0.03) {   // 当前信号值
-          ctx.font = '11px ' + SV.FONT; ctx.fillStyle = v >= 0 ? TC('#ffb3a7') : TC('#9ad5ff');
+          ctx.font = '11px ' + SV.FONT; ctx.fillStyle = v >= 0 ? c.vp : c.vn;
           ctx.fillText((st.x[i] >= 0 ? '+' : '') + st.x[i].toFixed(2), nd.x, nd.y + hh / 2 + 10);
         }
       });
-      if (!cld.nodes.length) {
-        ctx.fillStyle = TC('#8b98a8'); ctx.font = '16px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('空白回路图：点「加变量」放第一个变量，再用「连线」把它们连成圈', SV.VW / 2, SV.VH / 2);
+      // 「加变量」工具的预览影子
+      if (tool === 'node' && hover && !hitNode(hover)) {
+        ctx.save(); ctx.globalAlpha = 0.6; ctx.setLineDash([5, 4]); ctx.strokeStyle = c.hi; ctx.lineWidth = 2;
+        SV.roundRect(ctx, hover.x - 45, hover.y - NODE_H / 2, 90, NODE_H, NODE_H / 2); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = c.hi; ctx.font = '12px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('点一下放在这里', hover.x, hover.y + NODE_H / 2 + 12); ctx.restore();
       }
+      if (!cld.nodes.length && !(tool === 'node' && hover)) {
+        ctx.fillStyle = c.hint; ctx.font = '16px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('空白回路图：从工具栏把「变量」拖进来，再用「连线」把它们连成圈', SV.VW / 2, SV.VH / 2);
+      }
+    }
+    function bounds() {
+      if (!cld.nodes.length) return null;
+      var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      cld.nodes.forEach(function (nd) { var w = nodeW(nd) / 2 + 6; x0 = Math.min(x0, nd.x - w); x1 = Math.max(x1, nd.x + w); y0 = Math.min(y0, nd.y - NODE_H / 2 - 8); y1 = Math.max(y1, nd.y + NODE_H / 2 + 14); });
+      cld.edges.forEach(function (ed) { var g = edgeGeom(ed); if (!g) return; var q = bez(g, 0.5); x0 = Math.min(x0, q.x - 14); x1 = Math.max(x1, q.x + 14); y0 = Math.min(y0, q.y - 14); y1 = Math.max(y1, q.y + 14); });
+      (cld.notes || []).forEach(function (nt) { var w = nt.text.length * 7 + 12; x0 = Math.min(x0, nt.x - w); x1 = Math.max(x1, nt.x + w); y0 = Math.min(y0, nt.y - 16); y1 = Math.max(y1, nt.y + 16); });
+      return { x0: x0, y0: y0, x1: x1, y1: y1 };
     }
 
     /* ------------------------------------------------------------ 交互 */
     var view = SV.create(canvas, {
-      draw: draw,
+      draw: draw, bounds: bounds,
       onDown: function (p) {
         var nd = hitNode(p);
         if (tool === 'select' && nd) { dragNode = nd; select({ type: 'node', id: nd.id }); view.render(); return true; }
@@ -248,7 +274,7 @@
         if (ei != null) { select({ type: 'edge', index: ei }); self.toggleSign(); }
       },
       onLongPress: function (p) { var nd = hitNode(p); if (nd) { select({ type: 'node', id: nd.id }); self.push(nd.id, 1); } },
-      onMove: function (p) { if (linkFrom) { hover = p; view.render(); } }
+      onMove: function (p) { if (linkFrom || tool === 'node') { hover = p; view.render(); } }
     });
     self.view = view;
 
@@ -304,7 +330,9 @@
     self.active = function () { return st.active; };
     self.tick = function (dtSec) {
       if (!st.active) return false;
-      var steps = Math.max(1, Math.min(4, Math.round((dtSec || H) / H))), maxAbs = 0;
+      acc += (dtSec || H) * self.speed;
+      var steps = Math.min(8, Math.floor(acc / H)), maxAbs = 1; acc -= steps * H;
+      if (!steps) return true;
       for (var s = 0; s < steps; s++) {
         maxAbs = stepDynamics(cld, st, self.gain);
         // 信号点：按边发射
@@ -325,6 +353,9 @@
     self.values = function () { var o = {}; cld.nodes.forEach(function (n, i) { o[n.id] = st.x[i]; }); return o; };
     self.render = function () { view.render(); };
     self.fit = function () { view.fit(); };
+    self.bounds = bounds;
+    self.dropAt = function (clientX, clientY) { var p = view.toVirtual(clientX, clientY); return self.addNode(null, p.x, p.y); };
+    self.speed = 1;                                 // 动画速度倍数（1 = 正常）
     self.destroy = function () { view.destroy(); };
     return self;
   }

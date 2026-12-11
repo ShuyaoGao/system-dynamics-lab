@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
   var KEY = 'sdl_theme', cur = 'dark', cache = {}, subs = [];
-  var FIX = { '#ffffff': '#1b2430', '#fff': '#1b2430', '#ffd54f': '#b06f00', '#eef3f8': '#141b24', '#0b1016': '#ffffff', '#1a1400': '#ffffff',
+  var FIX = { '#ffffff': '#1b2430', '#fff': '#1b2430', '#ffd54f': '#b06f00', '#eef3f8': '#141b24', '#0b1016': '#fbfcfe', '#0f141b': '#f1f3f8', '#1d2634': '#e6eaf1', '#1a1400': '#ffffff',
               '#4fc3f7': '#0277bd', '#ff8a65': '#d84315', '#81c784': '#2e7d32', '#ba68c8': '#8e24aa', '#f06292': '#c2185b', '#a1887f': '#6d4c41',
               '#90a4ae': '#546e7a', '#dce775': '#8d8c1c', '#4db6ac': '#00897b', '#7fb3ff': '#1565c0', '#ffb199': '#c62828', '#ff6b6b': '#d32f2f', '#5fd39a': '#1b8a52' };
 
@@ -36,7 +36,8 @@
     if (s < 0.25) return hsl2hex(h, s, Math.max(0.12, 1 - l));                  // 中性的字 / 线：反转明度
     return hsl2hex(h, Math.min(1, s * 1.05), Math.max(0.30, Math.min(0.46, 1 - l)));   // 彩色：压暗到白底上看得清
   }
-  function c(hex) { if (cur === 'dark') return hex; return cache[hex] || (cache[hex] = light(hex)); }
+  var DARK = { '#0b1016': '#0d111a', '#1d2634': '#1b2333', '#ffd54f': '#ffc857', '#0f141b': '#0a0d13' };
+  function c(hex) { if (cur === 'dark') return DARK[hex] || hex; return cache[hex] || (cache[hex] = light(hex)); }
   function get() { return cur; }
   function set(name, silent) {
     cur = name === 'light' ? 'light' : 'dark';

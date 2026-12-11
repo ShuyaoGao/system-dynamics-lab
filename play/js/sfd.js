@@ -10,7 +10,18 @@
   'use strict';
   function TC(c) { return root.Theme ? root.Theme.c(c) : c; }
   var SV = root.StageView, Expr = root.Expr;
-  var STOCK_W = 124, STOCK_H = 54, AUX_R = 17;
+  var STOCK_W = 128, STOCK_H = 56, AUX_R = 17, VALVE_R = 14, MONO = 'Consolas, Menlo, "SF Mono", monospace';
+  var GHOST = { stock: 1, aux: 1, param: 1, lookup: 1 };
+  var PAL = {
+    dark: { hint: '#8a94a8', pipe: '#4a5b86', pipeIn: '#111724', cloud: '#161c2b', cloudS: '#56678f', link: 'rgba(140,155,255,.55)', linkP: 'rgba(217,166,58,.34)', hi: '#ffc857', sel: '#ffffff', err: '#ff6b6b',
+            stockA: '#27325f', stockB: '#1a2242', stockS: '#8493ff', text: '#f1f3fa', sub: '#c7cedc', val: '#ffc857',
+            valve: '#10212b', valveS: '#3ad6c2', aux: '#11202f', auxS: '#52c7f2', par: '#2b2412', parS: '#d9a63a', parT: '#ffe2a0', fix: '#161c28', fixS: '#3a4560', fixT: '#8a94a8',
+            look: '#13261f', lookS: '#4fd39a', lookT: '#bfead3', shadow: 'rgba(0,0,0,.5)', hiFill: '#3d3312' },
+    light: { hint: '#667085', pipe: '#9aa8c7', pipeIn: '#ffffff', cloud: '#f1f4f9', cloudS: '#9aa8c7', link: 'rgba(71,85,224,.5)', linkP: 'rgba(176,111,0,.38)', hi: '#e08a00', sel: '#1b2333', err: '#d32f2f',
+             stockA: '#eef0ff', stockB: '#dfe3ff', stockS: '#4755e0', text: '#1b2333', sub: '#3b4558', val: '#b45f00',
+             valve: '#e6fbf7', valveS: '#0e9f8e', aux: '#e9f6fd', auxS: '#0b84c4', par: '#fff6df', parS: '#c98a10', parT: '#7a5200', fix: '#f1f3f7', fixS: '#b9c2d0', fixT: '#667085',
+             look: '#e7f8ef', lookS: '#1b8a52', lookT: '#14663c', shadow: 'rgba(30,40,80,.16)', hiFill: '#fff0c2' }
+  };
 
   function create(canvas, h) {
     h = h || {};
@@ -31,7 +42,7 @@
     function textW(s, font) { measureCtx.font = font; return measureCtx.measureText(s).width; }
     function box(e) {   // 命中区域（虚拟坐标）
       if (e.type === 'stock') return { x: e.x - STOCK_W / 2, y: e.y - STOCK_H / 2, w: STOCK_W, h: STOCK_H };
-      if (e.type === 'flow') return { x: e.x - 22, y: e.y - 18, w: 44, h: 36 };
+      if (e.type === 'flow') return { x: e.x - VALVE_R - 2, y: e.y - VALVE_R - 2, w: VALVE_R * 2 + 4, h: VALVE_R * 2 + 4 };
       if (e.type === 'aux') return { x: e.x - AUX_R - 4, y: e.y - AUX_R - 4, w: AUX_R * 2 + 8, h: AUX_R * 2 + 8 };
       var w = Math.max(50, textW(label(e), '12px ' + SV.FONT) + 18);
       return { x: e.x - w / 2, y: e.y - 13, w: w, h: 26 };
@@ -39,6 +50,7 @@
     function anchor(e, toward) {   // 从元素边框出发的点
       var b = box(e), cx = e.x, cy = e.y, vx = toward.x - cx, vy = toward.y - cy, l = Math.hypot(vx, vy) || 1; vx /= l; vy /= l;
       if (e.type === 'aux') return { x: cx + vx * (AUX_R + 2), y: cy + vy * (AUX_R + 2) };
+      if (e.type === 'flow') return { x: cx + vx * (VALVE_R + 2), y: cy + vy * (VALVE_R + 2) };
       var hw = b.w / 2, hh = b.h / 2, r = Math.min(Math.abs(hw / (vx || 1e-9)), Math.abs(hh / (vy || 1e-9)));
       return { x: cx + vx * (r + 2), y: cy + vy * (r + 2) };
     }
@@ -65,21 +77,32 @@
       return { a: a, b: b, pa: pa, pb: pb };
     }
 
+    function P() { return PAL[root.Theme && root.Theme.get() === 'light' ? 'light' : 'dark']; }
+    function shadow(ctx, on) { var c = P(); ctx.shadowColor = on ? c.shadow : 'transparent'; ctx.shadowBlur = on ? 10 : 0; ctx.shadowOffsetY = on ? 3 : 0; }
     function drawCloud(ctx, x, y) {
-      ctx.fillStyle = TC('#18222e'); ctx.strokeStyle = TC('#4a5a70'); ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(x - 10, y + 2, 9, 0, Math.PI * 2); ctx.arc(x, y - 6, 11, 0, Math.PI * 2); ctx.arc(x + 11, y + 1, 9, 0, Math.PI * 2); ctx.arc(x, y + 6, 10, 0, Math.PI * 2);
+      var c = P(); ctx.fillStyle = c.cloud; ctx.strokeStyle = c.cloudS; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(x - 9, y + 3, 8, Math.PI * 0.5, Math.PI * 1.5); ctx.arc(x - 3, y - 5, 8, Math.PI, Math.PI * 1.9); ctx.arc(x + 7, y - 3, 7, Math.PI * 1.3, Math.PI * 0.3); ctx.arc(x + 6, y + 5, 6, -Math.PI * 0.4, Math.PI * 0.5); ctx.closePath();
       ctx.fill(); ctx.stroke();
     }
     function valueText(e) {
       if (!values || values[e.id] == null || !isFinite(values[e.id])) return null;
       return fmt(values[e.id]);
     }
+    /* 一个元素的外形（画元素本身、工具的预览影子、工具栏图标都用它）*/
+    function shape(ctx, type, x, y, w) {
+      if (type === 'stock') SV.roundRect(ctx, x - STOCK_W / 2, y - STOCK_H / 2, STOCK_W, STOCK_H, 9);
+      else if (type === 'flow') { ctx.beginPath(); ctx.arc(x, y, VALVE_R, 0, Math.PI * 2); }
+      else if (type === 'aux') { ctx.beginPath(); ctx.arc(x, y, AUX_R, 0, Math.PI * 2); }
+      else if (type === 'lookup') SV.roundRect(ctx, x - (w || 70) / 2, y - 13, w || 70, 26, 6);
+      else SV.roundRect(ctx, x - (w || 70) / 2, y - 13, w || 70, 26, 13);
+    }
+    function bowtie(ctx, x, y, r) { ctx.beginPath(); ctx.moveTo(x - r, y - r * 0.8); ctx.lineTo(x + r, y + r * 0.8); ctx.lineTo(x + r, y - r * 0.8); ctx.lineTo(x - r, y + r * 0.8); ctx.closePath(); }
 
     function draw(ctx) {
-      var list = els();
-      if (!list.length) {
-        ctx.fillStyle = TC('#8b98a8'); ctx.font = '16px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('空白模型：先「加存量」，再「加流量」连进来，给每个元素写一个方程', SV.VW / 2, SV.VH / 2);
+      var list = els(), c = P();
+      if (!list.length && !(hover && GHOST[tool])) {
+        ctx.fillStyle = c.hint; ctx.font = '16px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('空白画板：从上面的工具栏把「存量」拖进来，再用「流量」把它接上', SV.VW / 2, SV.VH / 2);
         return;
       }
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -88,12 +111,13 @@
         if (f.type !== 'flow' || f.x == null) return;
         var en = flowEnds(f);
         var p0 = en.a ? anchor(en.a, { x: f.x, y: f.y }) : en.pa, p1 = en.b ? anchor(en.b, { x: f.x, y: f.y }) : en.pb;
-        ctx.strokeStyle = hi[f.id] ? TC('#ffd54f') : TC('#3f5168'); ctx.lineWidth = 7;
-        ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(f.x, f.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
-        ctx.strokeStyle = TC('#0b1016'); ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(f.x, f.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
-        var ang = Math.atan2(p1.y - f.y, p1.x - f.x);
-        SV.arrowHead(ctx, p1.x, p1.y, ang, 14, hi[f.id] ? TC('#ffd54f') : TC('#3f5168'));
+        var col = hi[f.id] ? c.hi : c.pipe;
+        var ang = Math.atan2(p1.y - f.y, p1.x - f.x), tip = { x: p1.x - 9 * Math.cos(ang), y: p1.y - 9 * Math.sin(ang) };
+        ctx.strokeStyle = col; ctx.lineWidth = 9;
+        ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(f.x, f.y); ctx.lineTo(tip.x, tip.y); ctx.stroke();
+        ctx.strokeStyle = c.pipeIn; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(f.x, f.y); ctx.lineTo(tip.x, tip.y); ctx.stroke();
+        SV.arrowHead(ctx, p1.x + 2 * Math.cos(ang), p1.y + 2 * Math.sin(ang), ang, 17, col);
         if (!en.a) drawCloud(ctx, en.pa.x, en.pa.y);
         if (!en.b) drawCloud(ctx, en.pb.x, en.pb.y);
       });
@@ -105,53 +129,77 @@
           var isHi = hi[e.id] && hi[src.id];
           var p0 = anchor(src, { x: e.x, y: e.y }), p1 = anchor(e, { x: src.x, y: src.y });
           var dx = p1.x - p0.x, dy = p1.y - p0.y, L = Math.hypot(dx, dy) || 1;
-          var c = { x: (p0.x + p1.x) / 2 - dy / L * 0.14 * L, y: (p0.y + p1.y) / 2 + dx / L * 0.14 * L };
-          ctx.strokeStyle = isHi ? TC('#ffd54f') : (src.type === 'param' ? 'rgba(139,152,168,.45)' : 'rgba(120,160,210,.75)'); ctx.lineWidth = isHi ? 2.2 : 1.2;
-          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.quadraticCurveTo(c.x, c.y, p1.x, p1.y); ctx.stroke();
-          var ang = Math.atan2(p1.y - c.y, p1.x - c.x);
+          var cc = { x: (p0.x + p1.x) / 2 - dy / L * 0.14 * L, y: (p0.y + p1.y) / 2 + dx / L * 0.14 * L };
+          ctx.strokeStyle = isHi ? c.hi : (src.type === 'param' || src.type === 'lookup' ? c.linkP : c.link); ctx.lineWidth = isHi ? 2.4 : 1.3;
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.quadraticCurveTo(cc.x, cc.y, p1.x, p1.y); ctx.stroke();
+          var ang = Math.atan2(p1.y - cc.y, p1.x - cc.x);
           SV.arrowHead(ctx, p1.x, p1.y, ang, 8, ctx.strokeStyle);
         });
       });
       // 正在选流量端点
-      if (flowPick && hover) { ctx.strokeStyle = TC('#ffd54f'); ctx.setLineDash([6, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(flowPick.p.x, flowPick.p.y); ctx.lineTo(hover.x, hover.y); ctx.stroke(); ctx.setLineDash([]); }
+      if (flowPick && hover) { ctx.strokeStyle = c.hi; ctx.setLineDash([6, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(flowPick.p.x, flowPick.p.y); ctx.lineTo(hover.x, hover.y); ctx.stroke(); ctx.setLineDash([]); }
       // 3. 元素
       list.forEach(function (e) {
         if (e.x == null) return;
         var isSel = sel === e.id, err = errors[e.id], isHi = hi[e.id];
-        var border = isSel ? TC('#ffd54f') : err ? TC('#ff6b6b') : isHi ? TC('#ffd54f') : null;
+        var border = err ? c.err : isHi ? c.hi : null;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        var vt = valueText(e);
-        if (e.type === 'stock') {
-          ctx.fillStyle = isHi ? TC('#2a3a2a') : TC('#1b2a3a'); ctx.strokeStyle = border || TC('#6b85a8'); ctx.lineWidth = isSel ? 3 : 2;
-          ctx.fillRect(e.x - STOCK_W / 2, e.y - STOCK_H / 2, STOCK_W, STOCK_H); ctx.strokeRect(e.x - STOCK_W / 2, e.y - STOCK_H / 2, STOCK_W, STOCK_H);
-          ctx.fillStyle = TC('#eef3f8'); ctx.font = 'bold 13px ' + SV.FONT; ctx.fillText(fitText(ctx, label(e), STOCK_W - 10), e.x, e.y - (vt ? 8 : 0));
-          if (vt) { ctx.fillStyle = TC('#ffd54f'); ctx.font = '13px Consolas, Menlo, monospace'; ctx.fillText(vt, e.x, e.y + 11); }
-        } else if (e.type === 'flow') {
-          ctx.fillStyle = isHi ? TC('#4a4a20') : TC('#263244'); ctx.strokeStyle = border || TC('#8ea2bd'); ctx.lineWidth = isSel ? 3 : 1.8;
-          ctx.beginPath(); ctx.moveTo(e.x - 11, e.y - 12); ctx.lineTo(e.x + 11, e.y + 12); ctx.lineTo(e.x + 11, e.y - 12); ctx.lineTo(e.x - 11, e.y + 12); ctx.closePath(); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = TC('#dde5ee'); ctx.font = '12px ' + SV.FONT; ctx.fillText(label(e), e.x, e.y - 22);
-          if (vt) { ctx.fillStyle = TC('#ffd54f'); ctx.font = '11px Consolas, Menlo, monospace'; ctx.fillText(vt, e.x, e.y + 24); }
-        } else if (e.type === 'aux') {
-          ctx.fillStyle = isHi ? TC('#4a4a20') : TC('#1e2834'); ctx.strokeStyle = border || TC('#7fb3ff'); ctx.lineWidth = isSel ? 3 : 1.8;
-          ctx.beginPath(); ctx.arc(e.x, e.y, AUX_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = TC('#dde5ee'); ctx.font = '12px ' + SV.FONT; ctx.fillText(label(e), e.x, e.y + AUX_R + 10);
-          if (vt) { ctx.fillStyle = TC('#ffd54f'); ctx.font = '11px Consolas, Menlo, monospace'; ctx.fillText(vt, e.x, e.y + 1); }
-        } else if (e.type === 'param') {
-          var b = box(e);
-          ctx.fillStyle = e.fixed ? TC('#151b24') : TC('#2a2a1c'); ctx.strokeStyle = border || (e.fixed ? TC('#3a4552') : TC('#b8a24a')); ctx.lineWidth = isSel ? 3 : 1.4;
-          SV.roundRect(ctx, b.x, b.y, b.w, b.h, 13); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = e.fixed ? TC('#8b98a8') : TC('#ffe9a3'); ctx.font = '12px ' + SV.FONT;
-          var txt = fitText(ctx, label(e), b.w - 12);
-          ctx.fillText(txt, e.x, e.y - 0.5);
-          ctx.fillStyle = e.fixed ? TC('#6b7784') : TC('#ffd54f'); ctx.font = '11px Consolas, Menlo, monospace'; ctx.fillText(fmt(+e.value), e.x, e.y + 20);
-        } else if (e.type === 'lookup') {
-          var b2 = box(e);
-          ctx.fillStyle = TC('#1c2a24'); ctx.strokeStyle = border || TC('#5fd39a'); ctx.lineWidth = isSel ? 3 : 1.4;
-          SV.roundRect(ctx, b2.x, b2.y, b2.w, b2.h, 6); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = TC('#bfead3'); ctx.font = '12px ' + SV.FONT; ctx.fillText('表 ' + label(e), e.x, e.y);
+        var vt = valueText(e), b = box(e);
+        if (isSel) {   // 选中：外面一圈光晕
+          ctx.save(); ctx.strokeStyle = c.sel; ctx.globalAlpha = 0.9; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+          SV.roundRect(ctx, b.x - 6, b.y - 6, b.w + 12, b.h + 12, 12); ctx.stroke(); ctx.restore();
         }
-        if (err) { ctx.fillStyle = TC('#ff6b6b'); ctx.font = 'bold 13px ' + SV.FONT; var bb = box(e); ctx.fillText('!', bb.x + bb.w + 8, bb.y); }
+        if (e.type === 'stock') {
+          var g = ctx.createLinearGradient(0, e.y - STOCK_H / 2, 0, e.y + STOCK_H / 2); g.addColorStop(0, isHi ? c.hiFill : c.stockA); g.addColorStop(1, isHi ? c.hiFill : c.stockB);
+          shadow(ctx, true); ctx.fillStyle = g; shape(ctx, 'stock', e.x, e.y); ctx.fill(); shadow(ctx, false);
+          ctx.strokeStyle = border || c.stockS; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = border || c.stockS; SV.roundRect(ctx, e.x - STOCK_W / 2 + 5, e.y - STOCK_H / 2 + 8, 4, STOCK_H - 16, 2); ctx.fill();
+          ctx.fillStyle = c.text; ctx.font = 'bold 13.5px ' + SV.FONT; ctx.fillText(fitText(ctx, label(e), STOCK_W - 22), e.x + 3, e.y - (vt ? 9 : 0));
+          if (vt) { ctx.fillStyle = c.val; ctx.font = 'bold 13px ' + MONO; ctx.fillText(vt, e.x + 3, e.y + 11); }
+        } else if (e.type === 'flow') {
+          shadow(ctx, true); ctx.fillStyle = isHi ? c.hiFill : c.valve; shape(ctx, 'flow', e.x, e.y); ctx.fill(); shadow(ctx, false);
+          ctx.strokeStyle = border || c.valveS; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = border || c.valveS; bowtie(ctx, e.x, e.y, 7); ctx.fill();
+          ctx.fillStyle = c.sub; ctx.font = '12.5px ' + SV.FONT; ctx.fillText(label(e), e.x, e.y - VALVE_R - 10);
+          if (vt) { ctx.fillStyle = c.val; ctx.font = '11.5px ' + MONO; ctx.fillText(vt, e.x, e.y + VALVE_R + 10); }
+        } else if (e.type === 'aux') {
+          shadow(ctx, true); ctx.fillStyle = isHi ? c.hiFill : c.aux; shape(ctx, 'aux', e.x, e.y); ctx.fill(); shadow(ctx, false);
+          ctx.strokeStyle = border || c.auxS; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = c.sub; ctx.font = '12.5px ' + SV.FONT; ctx.fillText(label(e), e.x, e.y + AUX_R + 11);
+          if (vt) { ctx.fillStyle = c.val; ctx.font = '10.5px ' + MONO; ctx.fillText(vt.length > 5 ? vt.slice(0, 5) : vt, e.x, e.y + 0.5); }
+        } else if (e.type === 'param') {
+          ctx.fillStyle = e.fixed ? c.fix : c.par; shape(ctx, 'param', e.x, e.y, b.w); ctx.fill();
+          ctx.strokeStyle = border || (e.fixed ? c.fixS : c.parS); ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.fillStyle = e.fixed ? c.fixT : c.parT; ctx.font = '12px ' + SV.FONT;
+          ctx.fillText(fitText(ctx, label(e), b.w - 14), e.x, e.y - 0.5);
+          ctx.fillStyle = e.fixed ? c.fixT : c.val; ctx.font = '11px ' + MONO; ctx.fillText(fmt(+e.value), e.x, e.y + 21);
+        } else if (e.type === 'lookup') {
+          ctx.fillStyle = c.look; shape(ctx, 'lookup', e.x, e.y, b.w); ctx.fill(); ctx.strokeStyle = border || c.lookS; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.fillStyle = c.lookT; ctx.font = '12px ' + SV.FONT; ctx.fillText('▦ ' + fitText(ctx, label(e), b.w - 30), e.x, e.y);
+        }
+        if (err) { ctx.fillStyle = c.err; ctx.font = 'bold 14px ' + SV.FONT; ctx.fillText('!', b.x + b.w + 8, b.y); }
       });
+      // 4. 工具的预览影子：鼠标所在位置将要放下什么
+      if (hover && GHOST[tool] && !hit(hover)) {
+        ctx.save(); ctx.globalAlpha = 0.55; ctx.setLineDash([5, 4]); ctx.lineWidth = 2;
+        var gc = { stock: c.stockS, aux: c.auxS, param: c.parS, lookup: c.lookS }[tool];
+        ctx.strokeStyle = gc; ctx.fillStyle = { stock: c.stockB, aux: c.aux, param: c.par, lookup: c.look }[tool];
+        shape(ctx, tool, hover.x, hover.y); ctx.fill(); ctx.stroke();
+        ctx.setLineDash([]); ctx.globalAlpha = 0.9; ctx.fillStyle = gc; ctx.font = '12px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('点一下放在这里', hover.x, hover.y + (tool === 'stock' ? STOCK_H / 2 : 20) + 12);
+        ctx.restore();
+      }
+    }
+    function bounds() {
+      var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, any = false;
+      function add(x, y, rx, ry) { any = true; x0 = Math.min(x0, x - rx); x1 = Math.max(x1, x + rx); y0 = Math.min(y0, y - ry); y1 = Math.max(y1, y + ry); }
+      els().forEach(function (e) {
+        if (e.x == null) return;
+        var b = box(e); add(e.x, e.y, b.w / 2 + 4, b.h / 2 + 16);
+        if (e.type === 'aux') add(e.x, e.y + 20, textW(label(e), '12.5px ' + SV.FONT) / 2, 10);
+        if (e.type === 'flow') { add(e.x, e.y - 24, textW(label(e), '12.5px ' + SV.FONT) / 2, 10); var en = flowEnds(e); if (!en.a) add(en.pa.x, en.pa.y, 18, 16); if (!en.b) add(en.pb.x, en.pb.y, 18, 16); }
+      });
+      return any ? { x0: x0, y0: y0, x1: x1, y1: y1 } : null;
     }
     function fitText(ctx, s, maxW) {
       if (ctx.measureText(s).width <= maxW) return s;
@@ -160,7 +208,7 @@
     }
 
     var view = SV.create(canvas, {
-      draw: draw,
+      draw: draw, bounds: bounds,
       onDown: function (p) {
         var e = hit(p);
         if (tool === 'select' && e) { dragEl = e; select(e.id); view.render(); return true; }
@@ -186,7 +234,7 @@
         select(e ? e.id : null); view.render();
       },
       onDblTap: function (p) { var e = hit(p); if (e && h.onEdit) h.onEdit(e.id); },
-      onMove: function (p) { if (flowPick) { hover = p; view.render(); } }
+      onMove: function (p) { if (flowPick || GHOST[tool]) { hover = p; view.render(); } }
     });
 
     function select(id) { sel = id; if (h.onSelect) h.onSelect(sel); }
@@ -245,6 +293,9 @@
     self.byId = byId;
     self.render = function () { view.render(); };
     self.fit = function () { view.fit(); };
+    self.bounds = bounds;
+    /* 把屏幕坐标换成图上的坐标后放一个元素（从工具栏拖出来用）*/
+    self.dropAt = function (type, clientX, clientY) { var p = view.toVirtual(clientX, clientY); return type === 'flow' ? self.addFlow(null, null, p.x, p.y) : self.addElement(type, p.x, p.y); };
     self.view = view;
     self.destroy = function () { view.destroy(); };
     return self;

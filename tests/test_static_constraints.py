@@ -68,7 +68,7 @@ class ModelLibrary(unittest.TestCase):
         ids = [m["id"] for m in lst]
         self.assertEqual(len(ids), len(set(ids)))
         for m in lst:
-            self.assertTrue(m["about"] and m["exercise"] and m["source"] and (m["chapter"] or m["page"]), m["id"])
+            self.assertTrue(m["about"] and m["exercise"] and m["source"] and (m["chapter"] or m["page"] or m["kind"] == "big"), m["id"])
         for m in self.specs["specs"]:
             eids = [e["id"] for e in m["elements"]]
             self.assertEqual(len(eids), len(set(eids)), m["id"])
@@ -89,7 +89,7 @@ class ModelLibrary(unittest.TestCase):
         src = (PLAY / "js" / "models.js").read_text(encoding="utf-8")
         for m in self.specs["specs"]:
             stocks = {e["id"] for e in m["elements"] if e["type"] == "stock"}
-            self.assertTrue(stocks or m["id"] in ("delay_order", "lec_brier"), m["id"])
+            self.assertTrue(stocks or m["id"] in ("delay_order", "lec_brier", "lec_minrule"), m["id"])
         d = run_js({"derive": [{"model": mid} for mid in ("sir", "lv", "world", "economy", "bank", "ai_labor", "beer")]})["derive"]
         for mid, g in zip(("sir", "lv", "world", "economy", "bank", "ai_labor", "beer"), d):
             self.assertTrue(g["loops"], "no loop derived for " + mid)

@@ -764,7 +764,9 @@
       if (!Array.isArray(e)) return e;
       return { from: e[0], to: e[1], sign: e[2] == null ? 1 : e[2], delay: !!e[3] };
     });
-    return { nodes: nodes, edges: edges };
+    var out = { nodes: nodes, edges: edges };
+    if (cld.notes) out.notes = cld.notes;         // 写在图上的便签原样带走
+    return out;
   }
 
   function deepCopy(o) { return JSON.parse(JSON.stringify(o)); }

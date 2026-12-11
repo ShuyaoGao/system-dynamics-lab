@@ -37,14 +37,31 @@
       var ctx = canvas.getContext('2d'), T = transform();
       ctx.setTransform(self.dpr, 0, 0, self.dpr, 0, 0);
       ctx.clearRect(0, 0, self.w, self.hgt);
-      ctx.fillStyle = TC('#0b1016'); ctx.fillRect(0, 0, self.w, self.hgt);
+      var lt = root.Theme && root.Theme.get() === 'light';
+      ctx.fillStyle = lt ? '#fbfcfe' : '#0d111a'; ctx.fillRect(0, 0, self.w, self.hgt);
+      // 点阵底纹（跟着平移 / 缩放走）
+      var step = 25 * T.s; while (step < 14) step *= 2;
+      ctx.fillStyle = lt ? '#dfe4ee' : '#1d2536';
+      for (var gx = ((T.tx % step) + step) % step; gx < self.w; gx += step) for (var gy = ((T.ty % step) + step) % step; gy < self.hgt; gy += step) ctx.fillRect(gx - 0.75, gy - 0.75, 1.5, 1.5);
       ctx.save(); ctx.translate(T.tx, T.ty); ctx.scale(T.s, T.s);
       if (h.draw) h.draw(ctx, self);
       ctx.restore();
     };
-    self.fit = function () { self.view.zoom = 1; self.view.px = 0; self.view.py = 0; self.render(); };
+    /* 适应视图：把内容的包围盒放大 / 缩小到正好占满画布（留边），内容少的时候不超过 1.6 倍。 */
+    self.fit = function () {
+      measure();
+      var b = h.bounds ? h.bounds() : null;
+      if (!b || !(b.x1 > b.x0)) { self.view.zoom = 1; self.view.px = 0; self.view.py = 0; self.render(); return; }
+      var pad = 30, bw = Math.max(260, b.x1 - b.x0 + 2 * pad), bh = Math.max(150, b.y1 - b.y0 + 2 * pad);
+      var base = Math.min(self.w / VW, self.hgt / VH), sc = Math.min(self.w / bw, self.hgt / bh, base * 1.6);
+      var cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+      self.view.zoom = sc / base;
+      self.view.px = self.w / 2 - cx * sc - (self.w - VW * sc) / 2;
+      self.view.py = self.hgt / 2 - cy * sc - (self.hgt - VH * sc) / 2;
+      self.render();
+    };
     self.zoomBy = function (k, cx, cy) {
-      var T = transform(); var z = Math.max(0.3, Math.min(5, self.view.zoom * k)); k = z / self.view.zoom;
+      var T = transform(); var z = Math.max(0.2, Math.min(5, self.view.zoom * k)); k = z / self.view.zoom;
       if (cx == null) { cx = self.w / 2; cy = self.hgt / 2; }
       // 以 (cx, cy) 为中心缩放
       self.view.px = cx - (cx - T.tx) * k - (self.w - VW * T.s * k) / 2;

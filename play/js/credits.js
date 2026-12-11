@@ -9,7 +9,7 @@ window.CREDITS = {
  "GH_USER": "ShuyaoGao",
  "REPO_NAME": "system-dynamics-lab",
  "YEAR": "2026",
- "VERSION": "1.1",
+ "VERSION": "1.2",
  "RELEASE_DATE": "2026-12-11",
  "UNIVERSITY_LOGO": ""
 };

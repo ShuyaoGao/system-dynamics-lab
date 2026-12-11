@@ -138,3 +138,8 @@ body.touchp #btn-lib, body.touchp #btn-theme { display: none; }
 body.touchp .lib-box { padding: 14px 12px; }
 body.touchp .lib-grid { grid-template-columns: 1fr; }
 body.touchp #ptabs { flex-wrap: wrap; }
+
+body.touchp #side, body.touchp #btn-side, body.touchp #drag-ghost { display: none !important; }
+body.touchp .tool { height: auto; }
+body.touchp .tsep { display: none; }
+body.touchp #main { padding: 6px 8px calc(64px + env(safe-area-inset-bottom)); }

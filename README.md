@@ -9,14 +9,23 @@
 
 **English summary.** *System Dynamics Lab* is a browser-only modelling tool for teaching (AI Teaching Demos). Draw causal loop diagrams and watch a signal travel around each loop (reinforcing loops grow, balancing loops settle, delays oscillate); build stock-and-flow models with a small hand-written expression language (no `eval`), get parameter sliders automatically and re-simulate live (Euler or RK4, run comparison, phase plots, time scrubbing). 25 built-in models reproduce the course's Python demos; 153 parameter cases are checked point by point against the Python reference. Models save as JSON, export as PNG and Markdown equation tables. Works on phones (portrait layout) and desktops; UI in Chinese.
 
-![首页：左侧常驻目录（全部案例 + 我的画板），右边是入口和案例分类](docs/img/home_1920x1080.png)
+![模块一首页：学习路线（四个模块）、本模块要学的五件事、按顺序排好的内容](docs/img/modules_1920x1080.png)
 
 ## 怎么打开（不用安装，也不用联网）
 
-- **离线单文件（推荐，网络不好时用这个）**：下载仓库里的 [`offline/system-dynamics-lab.html`](offline/system-dynamics-lab.html) 这**一个文件**（约 700 KB），双击就能用。它把页面、样式、全部程序和案例都装在一个 HTML 里，不需要旁边有任何文件夹，可以用微信 / 邮件 / U 盘直接传给别人。
+- **离线单文件（推荐，网络不好时用这个）**：仓库的 `offline/` 文件夹里有**四个 HTML，对应四个循序渐进的模块**。每个都是**一个文件就能运行**：页面、样式、程序和案例全装在里面，双击就开，不需要旁边有任何文件夹，可以用微信 / 邮件 / U 盘直接传给别人。
+
+  | 顺序 | 文件 | 学什么 | 界面里有什么 |
+  |---|---|---|---|
+  | 1 | [`offline/sd-1-loops.html`](offline/sd-1-loops.html)（约 500 KB） | **因果回路**：箭头和 + / −、增强回路 R、调节回路 B、数负号、延迟导致振荡、几个回路换班 | 只有回路图：七步入门小课、课堂回路图、八个基模的回路、大型回路图；「推一下」看信号转圈；右栏「判断练习」自己判断 R / B |
+  | 2 | [`offline/sd-2-stocks.html`](offline/sd-2-stocks.html)（约 500 KB） | **存量与流量**（开闸放水）：存量是浴缸里的水，流量是水龙头和下水口 | 只有存量流量图 + 一条水位曲线、参数滑块、对比 B、方程表 |
+  | 3 | [`offline/sd-3-behavior.html`](offline/sd-3-behavior.html)（约 500 KB） | **回路 + 存量 → 曲线**：指数增长、趋向目标、S 形、振荡、过冲与崩溃 | 回路图和存量流量图都有，曲线、方程、回路、相图；案例按曲线形状分组 |
+  | 4 | [`offline/sd-4-full.html`](offline/sd-4-full.html)（约 700 KB） | **综合建模（完整版）** | 全部 25 个案例、敏感性分析、28 页课程讲义与参考答案 |
+
+  只发其中一个也能用；四个放在同一个文件夹里时，首页的「学习路线」可以直接点到下一个模块。
 
 - **手机**：点在线链接 <https://ShuyaoGao.github.io/system-dynamics-lab/>（竖屏打开）。
-- **电脑**：点在线链接；或在 [Releases](https://github.com/ShuyaoGao/system-dynamics-lab/releases) 下载 `system-dynamics-lab-v1.4.zip`，**解压后**双击 `index.html`；或仓库首页 **Code → Download ZIP**，解压后双击 `play/index.html`。
+- **电脑**：点在线链接；或在 [Releases](https://github.com/ShuyaoGao/system-dynamics-lab/releases) 下载 `system-dynamics-lab-v1.5.zip`，**解压后**双击 `index.html`；或仓库首页 **Code → Download ZIP**，解压后双击 `play/index.html`。
 
 Windows 用自带的 Edge 打开，Mac 用 Safari 打开。**一定要先解压**，不要在压缩包里直接双击。
 
@@ -43,6 +52,26 @@ Windows 用自带的 Edge 打开，Mac 用 Safari 打开。**一定要先解压*
 ![存量流量图与方程表](docs/img/sfd_1920x1080.png)
 
 ![手机竖屏（390×844）](docs/img/mobile_390x844.png)
+
+## v1.5：拆成四个循序渐进的模块，先把回路学明白
+
+v1.4 一打开就是全部功能：回路图、存量流量图、方程、曲线、敏感性、讲义一起出现，初学者不知道先看哪里。v1.5 把同一套程序拆成四个模块，每个模块是一个独立的 HTML，只显示这一步用得到的东西：
+
+1. **模块一 · 因果回路**（`sd-1-loops.html`）：只有回路图，没有方程和曲线。新写了「七步学会回路」入门小课（因果箭头与 + / − → 增强回路 → 恶性循环也是增强 → 调节回路 → 数负号 → 延迟 → R 和 B 一起），之后是课堂上的回路图、八个系统基模的回路、大型回路图。每张图都能「推一下」看信号沿回路转圈；右栏新增「**判断练习**」：图上只高亮一条回路、把 R / B 标签换成「?」，学生自己数负号作答，答完显示负号个数和理由。
+2. **模块二 · 存量与流量**（`sd-2-stocks.html`）：开闸放水。只有存量流量图，但**保留一条水位曲线**——存量离开曲线很难理解「积累」。
+3. **模块三 · 从结构到曲线**（`sd-3-behavior.html`）：把前两步合起来，案例按曲线形状分组：R 主导 → 指数增长，B 主导 → 趋向目标，R→B 换班 → S 形，B + 延迟 → 振荡，以及过冲与崩溃。
+4. **模块四 · 综合建模**（`sd-4-full.html`）：就是 v1.4 的完整版。
+
+**为什么是这个顺序**：先回路、再存量、再曲线是对的，但「曲线」不是一个单独的新知识点，而是回路和存量合在一起的结果，所以模块三专门讲「哪种回路结构产生哪种曲线」；模块二里也要先看到最简单的水位曲线。
+
+- 四个模块共用「我的画板」和练习进度（存在同一个浏览器里），各自记住上次打开的案例。
+- 每个模块有自己的练习任务（模块一 6 个、模块二 4 个、模块三 6 个、完整版 12 个）。
+- `python -m tools.build` 从 `play/index.html` 生成 `play/sd-1-loops.html` … `sd-4-full.html`（需要 `play/` 文件夹）和 `offline/` 里的四个单文件版；原来的 `offline/system-dynamics-lab.html` 由 `offline/sd-4-full.html` 取代。
+- 新文件：`play/js/modules.js`（四个模块各显示什么）、`play/js/lessons.js`（模块一的七课）。
+
+![模块一：判断练习——图上只高亮一条回路，标签换成「?」，自己数负号判断 R 还是 B](docs/img/loops_1920x1080.png)
+
+![模块四（完整版）首页](docs/img/home_1920x1080.png)
 
 ## v1.4：整套界面重做——常驻目录、可调速度的导览、新配色
 
@@ -156,7 +185,7 @@ Windows 用自带的 Edge 打开，Mac 用 Safari 打开。**一定要先解压*
 - `play/js/models.js`：课程模型库，每个模型注明来自哪一讲、哪个演示函数；`play/js/lecture.js`：讲义案例库（图表、案例、八个基模、想一想参考答案）和按页码排的目录。
 - `play/js/handout.js`（讲义全文，生成的）、`play/js/answers.js`（参考答案和页面与模型的对应表）、`play/js/reader.js`（讲义阅读器，内容放在 shadow root 里，样式不外泄）。
 - `play/js/theme.js`：深色 / 浅色切换，以及画布颜色在浅色下的对应色；界面颜色是 `studio.css` 开头的两组 CSS 变量。
-- `offline/system-dynamics-lab.html`：`python -m tools.build` 把 `play/` 里的样式和脚本全部内联生成的单文件版。
+- `offline/sd-1-loops.html` … `sd-4-full.html`：`python -m tools.build` 把 `play/` 里的样式和脚本全部内联生成的四个单文件版（每个模块一个）。
 - 全部是普通 `<script>`，不用模块、不用 CDN、不用 fetch，所以 `file://` 双击就能运行。
 
 ## 测试
@@ -185,7 +214,7 @@ python -m tools.build --release        # 重新生成 play/js/credits.js、offli
 index.html            根目录入口：自动跳到 play/index.html
 .nojekyll             让 GitHub Pages 原样发布
 play/                 网页（双击 index.html）
-offline/              单文件离线版（一个 HTML，双击即用）
+offline/              四个模块的单文件离线版（每个一个 HTML，双击即用）
 reference/            Python 参考实现（逐字复制自课程演示程序，只用于对拍）
 results/              对拍结果与 README 里的数字
 tools/                构建、结果生成、浏览器验收、署名填充
@@ -197,7 +226,7 @@ docs/img/             截图
 
 - **关掉页面后还有程序在跑吗？** 没有。纯静态网页，关掉标签页就全部结束，不留后台进程。
 - **我建的模型存在哪？** 存在你这台电脑的浏览器里（换电脑、清缓存就没了）；要长期保存请「下载 .json」。
-- **双击后是空白？** 先把整个 zip 解压，再双击解压出来的 `index.html`；或者直接用 `offline/system-dynamics-lab.html` 单文件版。
+- **双击后是空白？** 先把整个 zip 解压，再双击解压出来的 `index.html`；或者直接用 `offline/` 里的单文件版（例如 `offline/sd-1-loops.html`）。
 - **别人给我的 .json 怎么打开？** 左侧目录底部「打开 .json」，或把文件拖进浏览器窗口。
 - **找不到目录？** 顶栏最左边的「目录」按钮（或按 `\`）；手机上它会从左边拉出来。
 - **能读别的建模软件的文件吗？** 不能。这里只用自己的 JSON 格式。

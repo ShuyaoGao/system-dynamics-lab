@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>模块一 · 因果回路 · 系统动力学（离线可用）</title>
+<script>
+  /* 收集所有 JS 报错（包括 <script> 加载失败），给自检用。 */
+  window.__errors = [];
+  window.addEventListener("error", function (e) {
+    var t = e.target;
+    if (t && t !== window && (t.src || t.href)) window.__errors.push("load failed: " + (t.src || t.href));
+    else window.__errors.push(String(e.message || e.error || e));
+  }, true);
+  window.addEventListener("unhandledrejection", function (e) { window.__errors.push("promise: " + e.reason); });
+</script>
+<script src="js/theme.js"></script>
+<link rel="stylesheet" href="css/studio.css">
+</head>
+<body class="v-home" data-module="loops">
+<div id="shell">
+  <aside id="nav" aria-label="目录">
+    <div class="nav-head">
+      <div class="brand">
+        <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="30" height="30"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset=".55" stop-color="#6366f1"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs><rect x="1" y="1" width="30" height="30" rx="9" fill="url(#lg)"/><path d="M10 16a6 6 0 0 1 10.5-4M22 16a6 6 0 0 1-10.5 4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M20.8 8.6v3.6h-3.6M11.2 23.4v-3.6h3.6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="brand-t"><b>SD Studio</b><small>系统动力学建模台</small></span>
+      </div>
+      <button id="nav-close" class="icon-btn" type="button" aria-label="收起目录" data-tip="收起目录（快捷键 \）"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg></button>
+    </div>
+    <nav class="nav-main">
+      <button class="nav-link" type="button" data-go="home"><i class="ni ni-home"></i><span>首页</span></button>
+      <button class="nav-link" type="button" data-go="tour"><i class="ni ni-play"></i><span>导览演示</span><em class="pill">可调速度</em></button>
+      <button class="nav-link" type="button" data-go="read"><i class="ni ni-book"></i><span>课程讲义</span><em class="pill">28 页</em></button>
+      <button class="nav-link" type="button" data-go="practice"><i class="ni ni-check"></i><span>练习任务</span><em class="pill" id="nav-tasks">0 / 12</em></button>
+    </nav>
+    <div class="nav-tools">
+      <div class="search"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input type="search" id="side-q" placeholder="搜索案例、画板、题目…" aria-label="搜索案例和画板"></div>
+      <div class="mini-seg" id="side-group" role="tablist"><button class="on" type="button" data-g="cat">按类别</button><button type="button" data-g="page">按讲义页码</button></div>
+    </div>
+    <div id="side-list" class="nav-list"></div>
+    <div class="nav-foot">
+      <button id="side-new" class="btn grad" type="button"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>新建画板</button>
+      <button id="side-open" class="btn" type="button" data-tip="打开别人发给你的 .json 模型文件（也可以直接把文件拖进窗口）">打开 .json</button>
+    </div>
+  </aside>
+  <div id="scrim" aria-hidden="true"></div>
+
+  <div id="app">
+    <header id="bar">
+      <button id="btn-side" class="side-toggle" type="button" aria-label="显示 / 收起目录" data-tip="显示 / 收起左侧目录：全部案例、我的画板、讲义、练习（快捷键 \）"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span>目录</span></button>
+      <div id="crumb"></div>
+      <div class="spacer"></div>
+      <label class="speed" data-tip="动画速度：回路图里信号转圈、曲线扫过、导览切换都按这个速度。0.25× 最慢，2× 最快（快捷键 [ 和 ]）">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0"/><path d="M8 11.5l3-4"/></svg>
+        <input type="range" id="speed" min="0.25" max="2" step="0.25" value="1" aria-label="动画速度"><output id="speed-v">1×</output>
+      </label>
+      <button id="btn-tour" class="btn grad tour-btn" type="button" data-tip="导览：自动逐个播放当前分类的案例，可暂停、上一个 / 下一个、调速度（快捷键 G）"><svg viewBox="0 0 16 16" width="13" height="13"><path d="M4.5 3l8 5-8 5z" fill="currentColor"/></svg><span>导览</span></button>
+      <button id="btn-theme" class="icon-btn" type="button" aria-label="切换深色 / 浅色"></button>
+      <button id="btn-help" class="icon-btn" type="button" aria-label="操作说明" data-tip="操作说明（H）"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M6.2 6.2a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4"/><circle cx="8" cy="11.6" r=".5" fill="currentColor"/></svg></button>
+      <button id="btn-exit" class="icon-btn danger" type="button" aria-label="退出" data-tip="停止所有动画和计算并关闭页面"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 2v5.5"/><path d="M4.5 4.2a5 5 0 1 0 7 0"/></svg></button>
+    </header>
+
+    <main id="views">
+      <section id="v-home" class="view"></section>
+
+      <section id="v-studio" class="view" hidden>
+        <div class="studio">
+          <div class="col-main">
+            <div class="card stage-card">
+              <div class="stage-head">
+                <div class="seg" id="view-tabs" role="tablist">
+                  <button class="on" type="button" data-view="cld" data-tip="因果回路图：变量 + 带符号的连线，自动找闭合回路并标 R / B；「推一下」看信号转圈">回路图</button>
+                  <button type="button" data-view="sfd" data-tip="存量流量图：存量（方框）、流量（阀门）、辅助变量、参数；每个元素一个方程">存量流量图</button>
+                </div>
+                <div id="model-title"><b id="model-name"></b><span id="model-src"></span></div>
+              </div>
+              <div id="stage-tools" class="toolbar"></div>
+              <div id="stage-wrap">
+                <canvas id="stage-cld" aria-label="因果回路图"></canvas>
+                <canvas id="stage-sfd" aria-label="存量流量图" style="display:none"></canvas>
+                <div id="inspector" hidden></div>
+                <div id="stage-hint" hidden></div>
+                <div id="tour-cap" hidden></div>
+              </div>
+              <div id="tour-bar" hidden>
+                <div class="tb-prog"><i id="tb-fill"></i></div>
+                <div class="tb-row">
+                  <div class="tb-ctl">
+                    <button id="tb-prev" class="icon-btn" type="button" aria-label="上一个案例" data-tip="上一个案例"><svg viewBox="0 0 16 16" width="15" height="15"><path d="M3.5 3v10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M13 3l-7.5 5 7.5 5z" fill="currentColor"/></svg></button>
+                    <button id="tb-play" class="play" type="button" aria-label="播放 / 暂停" data-tip="播放 / 暂停（空格）"></button>
+                    <button id="tb-next" class="icon-btn" type="button" aria-label="下一个案例" data-tip="下一个案例"><svg viewBox="0 0 16 16" width="15" height="15"><path d="M12.5 3v10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M3 3l7.5 5L3 13z" fill="currentColor"/></svg></button>
+                  </div>
+                  <div class="tb-info"><b id="tb-title"></b><span id="tb-step"></span></div>
+                  <div class="tb-opts">
+                    <select id="tb-list" aria-label="播放列表" data-tip="导览播放哪一类案例"></select>
+                    <label class="tb-speed" data-tip="导览和动画的速度，随时可以拖">速度 <input type="range" id="tb-speed" min="0.25" max="2" step="0.25" value="1"><output id="tb-speed-v">1×</output></label>
+                    <label class="chk" data-tip="打开：一个案例播完自动换下一个；关闭：播完停住，你点「下一个」再换"><input type="checkbox" id="tb-auto"> 自动下一个</label>
+                    <button id="tb-stop" class="btn small" type="button">退出导览</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card" id="dock"></div>
+          </div>
+          <div class="col-side">
+            <div class="card chart-card">
+              <div class="card-head"><b>曲线</b><span class="muted" id="chart-note">实线 = 当前运行 A，虚线 = 对比 B；拖动时间轴看任意时刻</span></div>
+              <div id="chart-wrap"><canvas id="chart"></canvas><input type="range" id="cursor" min="0" max="1000" value="1000" aria-label="时间轴"></div>
+            </div>
+            <div class="card insight">
+              <div class="seg wide" id="ptabs" role="tablist">
+                <button class="on" type="button" data-panel="about">说明与答案</button>
+                <button type="button" data-panel="eq">方程</button>
+                <button type="button" data-panel="loops">回路</button>
+                <button type="button" data-panel="phase">相图</button>
+                <button type="button" data-panel="quiz" hidden>判断练习</button>
+                <button type="button" data-panel="sens" data-tip="敏感性分析：单参数扫描，或所有参数一起随机抖（蒙特卡洛）">敏感性</button>
+              </div>
+              <div id="panel-body"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="v-read" class="view" hidden><div id="reader"></div></section>
+      <section id="v-practice" class="view" hidden></section>
+    </main>
+    <footer id="foot"></footer>
+  </div>
+</div>
+
+<div id="help" class="modal" hidden>
+  <div class="modal-box" role="dialog" aria-labelledby="help-title">
+    <div class="help-hero">
+      <h2 id="help-title">30 秒上手</h2>
+      <p>左边是<b>目录</b>：全部案例按用途分好类，最上面是<b>我的画板</b>。点任何一个案例就进入建模台。</p>
+    </div>
+    <div class="help-grid">
+      <div class="hc"><span class="hn">01</span><h3>看它转圈</h3><p>「回路图」上点<b>推一下</b>：信号沿回路传播——增强回路越转越大，调节回路回到原位，带延迟就振荡。右上角<b>速度滑块</b>随时调快调慢。</p></div>
+      <div class="hc"><span class="hn">02</span><h3>拖参数看曲线</h3><p>画布下面每个参数都是滑块，拖动<b>立刻重算</b>。预设一键切换；「存为对比 B」留一条虚线再改参数。右栏还有方程、回路、相图、敏感性。</p></div>
+      <div class="hc"><span class="hn">03</span><h3>自己建</h3><p>「新建画板」后，把工具栏里的<b>存量、流量、变量、参数</b>直接拖到画布上；选中元素在右上角浮窗里写方程。改动自动存进「我的画板」。</p></div>
+      <div class="hc"><span class="hn">04</span><h3>导览</h3><p>顶部「导览」自动逐个播放：先回路图推一下，再跑曲线。底部播放条可<b>暂停、上一个 / 下一个、拖速度</b>，也可以关掉「自动下一个」，看完一个再手动换。</p></div>
+      <div class="hc"><span class="hn">05</span><h3>讲义与答案</h3><p>「课程讲义」是 28 页讲义全文，示意图和小模拟器都能用；每道题后面有<b>参考答案</b>，每页顶上的按钮直接打开对应模型。</p></div>
+      <div class="hc"><span class="hn">06</span><h3>保存与复现</h3><p><b>下载 .json</b> 存下整个模型（位置、方程、参数、预设），换一台电脑「打开 .json」或把文件拖进窗口就能完整复现；还能导出 PNG、方程表、数据 .csv。</p></div>
+    </div>
+    <div class="keys">
+      <span><kbd>\</kbd> 目录</span><span><kbd>G</kbd> 导览</span><span><kbd>空格</kbd> 播放 / 暂停</span><span><kbd>[</kbd><kbd>]</kbd> 慢 / 快</span><span><kbd>Enter</kbd> 运行</span><span><kbd>P</kbd> 推一下</span>
+      <span><kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd> 撤销 / 重做</span><span><kbd>Ctrl</kbd>+<kbd>S</kbd> 下载 .json</span><span><kbd>T</kbd> 深 / 浅色</span><span><kbd>B</kbd> 放大画布</span><span><kbd>Delete</kbd> 删除选中</span><span><kbd>H</kbd> 本页</span>
+    </div>
+    <p class="help-foot">纯静态网页：不联网、不装任何东西，下载后双击就能用。所有仿真都在你的浏览器里算，画板自动保存在这个浏览器里。</p>
+    <div class="help-actions"><button id="help-close" class="btn grad big" type="button">开始</button></div>
+  </div>
+</div>
+
+<div id="tip" hidden></div>
+<div id="toast"></div>
+<pre id="selftest" hidden></pre>
+<input type="file" id="file-open" accept=".json,application/json" hidden>
+
+<script src="js/credits.js"></script>
+<script src="js/expr.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/loops.js"></script>
+<script src="js/models.js"></script>
+<script src="js/lecture.js"></script>
+<script src="js/lessons.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/cld.js"></script>
+<script src="js/sfd.js"></script>
+<script src="js/modules.js"></script>
+<script src="js/studio.js"></script>
+</body>
+</html>

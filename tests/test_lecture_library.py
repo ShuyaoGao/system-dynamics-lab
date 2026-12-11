@@ -174,16 +174,24 @@ class LectureLibrary(unittest.TestCase):
 
 
 class SingleFile(unittest.TestCase):
-    def test_single_file_is_current_and_self_contained(self):
+    def test_module_files_are_current_and_self_contained(self):
         from tools import build
-        self.assertTrue(build.SINGLE.exists(), "run: python -m tools.build")
-        html = build.SINGLE.read_text(encoding="utf-8")
-        self.assertEqual(html, build.single_html(), "offline/system-dynamics-lab.html is stale: run python -m tools.build")
-        self.assertNotRegex(html, r'<script[^>]+src=|<link[^>]+href=|url\(http|@import')
-        self.assertNotRegex(html, r"https?://(?!www\.w3\.org)")
-        self.assertEqual(len(re.findall(r"</script>", html)), 1 + len(re.findall(r"<script src=", (build.PLAY / "index.html").read_text(encoding="utf-8"))))
-        for must in ("SDModels", "lec_pig", "arc_underinvest", "data-theme=light", "sd-lab-model", "big_master", "big_grad", "side-list", "HANDOUT_QA", "冰山模型"):
-            self.assertIn(must, html)
+        mods = (build.PLAY / "js" / "modules.js").read_text(encoding="utf-8")
+        for key, name, _, reader in build.MODULES:
+            self.assertIn("file: '%s'" % name, mods, name)
+            page, one = build.PLAY / name, build.OFFLINE / name
+            self.assertTrue(page.exists() and one.exists(), "run: python -m tools.build")
+            self.assertEqual(page.read_text(encoding="utf-8"), build.module_html(key), "play/%s is stale: run python -m tools.build" % name)
+            html = one.read_text(encoding="utf-8")
+            self.assertEqual(html, build.single_html(key), "offline/%s is stale: run python -m tools.build" % name)
+            self.assertNotRegex(html, r'<script[^>]+src=|<link[^>]+href=|url\(http|@import')
+            self.assertNotRegex(html, r"https?://(?!www\.w3\.org)")
+            self.assertEqual(len(re.findall(r"</script>", html)), 1 + len(re.findall(r"<script src=", build.module_html(key))))
+            self.assertIn('data-module="%s"' % key, html)
+            for must in ("SDModels", "SDLessons", "SDL_MODULES", "lec_pig", "data-theme=light", "sd-lab-model", "side-list"):
+                self.assertIn(must, html, name)
+            self.assertEqual("root.HANDOUT_QA =" in html and "root.Reader =" in html, reader, name)
+        self.assertEqual(sorted(p.name for p in build.OFFLINE.glob("*.html")), sorted(n for _, n, _, _ in build.MODULES))
 
 
 if __name__ == "__main__":

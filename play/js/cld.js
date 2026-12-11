@@ -151,17 +151,19 @@
       // 回路标签（画在最下面，不挡连线和变量）
       loops.forEach(function (lp, i) {
         if (loops.length > 10 && hiLoop !== i) return;          // 回路太多时只标出选中的那一个，免得徽标挤成一团
+        if (self.quiz && hiLoop !== i) return;                  // 判断练习：只画正在问的那一条，而且不告诉你是 R 还是 B
+        var qz = !!self.quiz;
         var cx = 0, cy = 0, n = 0;
         lp.nodes.forEach(function (id) { var nd = nodeById(id); if (nd) { cx += nd.x; cy += nd.y; n++; } });
         if (n < 2) { var nd0 = nodeById(lp.nodes[0]); if (!nd0) return; cx = nd0.x; cy = nd0.y - NODE_H - 30; n = 1; } else { cx /= n; cy /= n; }
-        var r = hiLoop === i ? 19 : 15, col = lp.sign > 0 ? c.rS : lp.sign < 0 ? c.bS : c.unk;
+        var r = hiLoop === i ? 19 : 15, col = qz ? c.hi : lp.sign > 0 ? c.rS : lp.sign < 0 ? c.bS : c.unk;
         ctx.fillStyle = hiLoop === i ? c.hi : lp.sign > 0 ? c.rFill : lp.sign < 0 ? c.bFill : 'rgba(139,152,168,.2)';
         ctx.strokeStyle = col; ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.beginPath(); ctx.arc(cx, cy, r + 5, -Math.PI * 0.2, Math.PI * 1.3); ctx.stroke();
         var ea = Math.PI * 1.3; SV.arrowHead(ctx, cx + (r + 5) * Math.cos(ea), cy + (r + 5) * Math.sin(ea), ea + Math.PI / 2, 7, col);
         ctx.fillStyle = hiLoop === i ? c.onHi : col; ctx.font = 'bold 13px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(lp.label, cx, cy + 0.5);
+        ctx.fillText(qz ? '?' : lp.label, cx, cy + 0.5);
       });
       // 边
       cld.edges.forEach(function (ed, ei) {

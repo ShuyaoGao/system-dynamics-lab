@@ -7,7 +7,7 @@ authors:
     given-names: Shuyao
     email: "gaoshuyao.mk@gmail.com"
     affiliation: "aSSIST University (Seoul School of Integrated Sciences and Technologies)"
-version: "1.4"
+version: "1.5"
 date-released: "2026-12-11"
 license: MIT
 repository-code: "https://github.com/ShuyaoGao/system-dynamics-lab"

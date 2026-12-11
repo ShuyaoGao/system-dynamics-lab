@@ -22,10 +22,12 @@ class StaticPage(unittest.TestCase):
         self.css = {p.name: p.read_text(encoding="utf-8") for p in (PLAY / "css").glob("*.css")}
 
     def test_scripts_are_plain_and_local(self):
-        tags = re.findall(r"<script[^>]*>", self.html)
+        pages = [self.html] + [p.read_text(encoding="utf-8") for p in sorted(PLAY.glob("sd-*.html"))]
+        self.assertEqual(len(pages), 5, "play/sd-1-loops.html … sd-4-full.html: run python -m tools.build")
+        tags = [t for html in pages for t in re.findall(r"<script[^>]*>", html)]
         self.assertTrue(tags)
         for t in tags:
-            self.assertNotIn("module", t, t)
+            self.assertNotRegex(t, r"type\s*=\s*[\"']?module", t)   # no ES modules: they do not load from file://
             m = re.search(r'src="([^"]+)"', t)
             if m:
                 self.assertFalse(m.group(1).startswith(("http:", "https:", "//")), t)

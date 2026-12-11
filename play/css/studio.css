@@ -434,3 +434,35 @@ ul.loops li .path { font-size: 12px; color: var(--muted); margin-top: 3px; }
   .tb-info { min-width: 0; flex-basis: calc(100% - 160px); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------- 模块：首页的「学习路线」、本模块要学的几件事；右栏「判断练习」 ---------- */
+.learn { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.learn span { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; border: 1px solid var(--line2); background: var(--card2); font-size: 13px; }
+.learn i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--acc-soft); color: var(--acc); font-style: normal; font-weight: 800; font-size: 12px; }
+.route { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; }
+.route .r-step { flex: 1 1 180px; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--r); border: 1px solid var(--line); background: var(--card); color: var(--text); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.route .r-step:hover { border-color: var(--line2); box-shadow: var(--glow); }
+.route .r-step.on { border-color: var(--acc); box-shadow: var(--glow); background: linear-gradient(135deg, var(--acc-soft), transparent 70%), var(--card); }
+.route .r-n { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--card3); font-weight: 800; font-size: 16px; color: var(--muted); }
+.route .r-step.on .r-n { background: var(--grad); color: #fff; }
+.route .r-t { display: flex; flex-direction: column; min-width: 0; }
+.route .r-t b { font-size: 14px; }
+.route .r-t small { font-size: 11.5px; color: var(--muted); font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.route .r-step.on .r-t small { color: var(--acc); font-family: var(--font); font-weight: 700; }
+.route .r-arr { align-self: center; color: var(--faint); font-size: 20px; }
+@media (max-width: 900px) { .route .r-arr { display: none; } .route .r-step { flex-basis: 45%; } }
+.q-head { font-weight: 700; font-size: 15px; margin: 4px 0 8px; }
+.q-path { padding: 10px 12px; border-radius: var(--rs); background: var(--card2); border: 1px solid var(--line); font-size: 13.5px; line-height: 1.7; }
+.q-tip { margin: 8px 0 4px; font-size: 12.5px; color: var(--muted); }
+.q-acts { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+.q-acts .btn { flex: 1 1 140px; justify-content: center; }
+.btn.q-r { border-color: var(--r-col); color: var(--r-col); font-weight: 700; }
+.btn.q-b { border-color: var(--b-col); color: var(--b-col); font-weight: 700; }
+.q-fb { margin-top: 12px; padding: 10px 12px; border-radius: var(--rs); font-size: 13.5px; line-height: 1.7; }
+.q-fb.is-ok { background: rgba(52, 211, 153, .1); border: 1px solid rgba(52, 211, 153, .4); }
+.q-fb.is-bad { background: rgba(248, 113, 113, .1); border: 1px solid rgba(248, 113, 113, .4); }
+.q-fb.is-ok > b:first-child { color: var(--good); } .q-fb.is-bad > b:first-child { color: var(--bad); }
+.q-score { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+.q-done { padding: 12px; border-radius: var(--rs); background: var(--acc-soft); }
+/* 模块一没有曲线：右栏整列给「说明 / 回路 / 判断练习」 */
+body.mod-loops .insight { flex: 1; }

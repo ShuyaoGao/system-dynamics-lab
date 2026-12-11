@@ -13,11 +13,11 @@ Only an already installed Edge / Chrome is used (no browser downloads).  Two dri
   2. Fallback: launch the browser executable directly with --headless --dump-dom / --screenshot in a temporary
      --user-data-dir; only the processes started here are terminated.
 
-The self-test (play/js/app.js, `?selftest=1`) loads every built-in model, runs it, switches both views and all
+The self-test (play/js/studio.js, `?selftest=1`) loads every built-in model, runs it, switches both views and all
 right-panel tabs, pushes a loop, applies presets, saves a comparison run, builds a model from scratch, renames a
 variable, derives a CLD from the equations, round-trips the JSON and the Markdown export, and asserts no JS errors
 and no horizontal overflow; its JSON result is read back from <pre id="selftest">.  Phone sizes are checked
-separately by tools/mobile_check_sdl.py.
+separately by the selftest at a 390x844 viewport.
 """
 
 import argparse

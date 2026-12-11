@@ -23,9 +23,9 @@
   var H = 1 / 60, TAU_N = 0.5, TAU_D = 2.0, LAMBDA = 0.8, HIST = Math.ceil(TAU_D / H) + 4;
   var NODE_H = 38, FONT = 15;
   var PAL = {
-    dark: { pos: '#ff9a7b', neg: '#62b8ff', unk: '#8a94a8', hi: '#ffc857', sel: '#ffffff', bg: '#0d111a', node: [31, 39, 66], nodeS: '#55648f', text: '#f1f3fa', hint: '#8a94a8',
+    dark: { pos: '#ff9a7b', neg: '#62b8ff', unk: '#8a94a8', hi: '#22d3ee', sel: '#ffffff', bg: '#0b0f1c', node: [24, 32, 62], nodeS: '#5b6fb0', text: '#f1f3fa', hint: '#8a94a8',
             noteBg: 'rgba(255,200,87,.10)', noteS: 'rgba(255,200,87,.45)', noteT: '#ffd98a', dotP: '#ff7a59', dotN: '#3fb4ff', rFill: 'rgba(255,154,123,.16)', bFill: 'rgba(98,184,255,.16)', rS: '#ff9a7b', bS: '#62b8ff', onHi: '#1a1400', np: [235, 92, 70], nn: [45, 135, 235], vp: '#ffb3a7', vn: '#9ad5ff', shadow: 'rgba(0,0,0,.5)' },
-    light: { pos: '#d9482b', neg: '#1668c7', unk: '#667085', hi: '#e08a00', sel: '#1b2333', bg: '#fbfcfe', node: [255, 255, 255], nodeS: '#aab4c8', text: '#1b2333', hint: '#667085',
+    light: { pos: '#d9482b', neg: '#1668c7', unk: '#667085', hi: '#e08a00', sel: '#1b2333', bg: '#ffffff', node: [255, 255, 255], nodeS: '#aab4c8', text: '#1b2333', hint: '#667085',
              noteBg: 'rgba(224,138,0,.10)', noteS: 'rgba(200,120,0,.45)', noteT: '#8a5a00', dotP: '#e2452a', dotN: '#1a7fdc', rFill: 'rgba(217,72,43,.10)', bFill: 'rgba(22,104,199,.10)', rS: '#d9482b', bS: '#1668c7', onHi: '#ffffff', np: [255, 160, 140], nn: [130, 190, 255], vp: '#c62828', vn: '#1565c0', shadow: 'rgba(30,40,80,.18)' }
   };
   function P() { return PAL[root.Theme && root.Theme.get() === 'light' ? 'light' : 'dark']; }

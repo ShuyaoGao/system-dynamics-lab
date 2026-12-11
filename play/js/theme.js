@@ -1,13 +1,13 @@
 /* 深色 / 浅色主题。画布（回路图、存量流量图、曲线）里的颜色都写成深色主题下的值，画的时候经过 Theme.c()：
  * 深色主题原样返回；浅色主题按同一条规则换成对应的浅色主题颜色（中性色反转明度，彩色压到白底上看得清的明度）。
- * 界面（CSS）用同一条规则生成的变量表，见 css/theme.css（tools/make_theme_css.js 生成）。
+ * 界面（CSS）用同一条规则生成的变量表，见 css/studio.css 里的变量表。
  *   Theme.get() -> 'dark' | 'light'；Theme.set(name)；Theme.toggle()；Theme.c('#rrggbb') -> 当前主题下的颜色
  *   Theme.onChange(fn)；Theme.light('#rrggbb') -> 浅色主题下的对应色（给生成 CSS 用）
  */
 (function (root) {
   'use strict';
   var KEY = 'sdl_theme', cur = 'dark', cache = {}, subs = [];
-  var FIX = { '#ffffff': '#1b2430', '#fff': '#1b2430', '#ffd54f': '#b06f00', '#eef3f8': '#141b24', '#0b1016': '#fbfcfe', '#0f141b': '#f1f3f8', '#1d2634': '#e6eaf1', '#1a1400': '#ffffff',
+  var FIX = { '#ffffff': '#1b2430', '#fff': '#1b2430', '#ffd54f': '#b06f00', '#eef3f8': '#141b24', '#0b1016': '#ffffff', '#0f141b': '#f1f3f8', '#1d2634': '#e6eaf1', '#1a1400': '#ffffff',
               '#4fc3f7': '#0277bd', '#ff8a65': '#d84315', '#81c784': '#2e7d32', '#ba68c8': '#8e24aa', '#f06292': '#c2185b', '#a1887f': '#6d4c41',
               '#90a4ae': '#546e7a', '#dce775': '#8d8c1c', '#4db6ac': '#00897b', '#7fb3ff': '#1565c0', '#ffb199': '#c62828', '#ff6b6b': '#d32f2f', '#5fd39a': '#1b8a52' };
 
@@ -36,7 +36,7 @@
     if (s < 0.25) return hsl2hex(h, s, Math.max(0.12, 1 - l));                  // 中性的字 / 线：反转明度
     return hsl2hex(h, Math.min(1, s * 1.05), Math.max(0.30, Math.min(0.46, 1 - l)));   // 彩色：压暗到白底上看得清
   }
-  var DARK = { '#0b1016': '#0d111a', '#1d2634': '#1b2333', '#ffd54f': '#ffc857', '#0f141b': '#0a0d13' };
+  var DARK = { '#0b1016': '#0b0f1c', '#1d2634': '#19213a', '#ffd54f': '#fbbf24', '#0f141b': '#080b16', '#c3cdd9': '#c9d0e6', '#8b98a8': '#8d96b2' };
   function c(hex) { if (cur === 'dark') return DARK[hex] || hex; return cache[hex] || (cache[hex] = light(hex)); }
   function get() { return cur; }
   function set(name, silent) {

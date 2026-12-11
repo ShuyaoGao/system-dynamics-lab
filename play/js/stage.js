@@ -38,10 +38,10 @@
       ctx.setTransform(self.dpr, 0, 0, self.dpr, 0, 0);
       ctx.clearRect(0, 0, self.w, self.hgt);
       var lt = root.Theme && root.Theme.get() === 'light';
-      ctx.fillStyle = lt ? '#fbfcfe' : '#0d111a'; ctx.fillRect(0, 0, self.w, self.hgt);
+      ctx.fillStyle = lt ? '#ffffff' : '#0b0f1c'; ctx.fillRect(0, 0, self.w, self.hgt);
       // 点阵底纹（跟着平移 / 缩放走）
       var step = 25 * T.s; while (step < 14) step *= 2;
-      ctx.fillStyle = lt ? '#dfe4ee' : '#1d2536';
+      ctx.fillStyle = lt ? '#e3e7f2' : '#1c2440';
       for (var gx = ((T.tx % step) + step) % step; gx < self.w; gx += step) for (var gy = ((T.ty % step) + step) % step; gy < self.hgt; gy += step) ctx.fillRect(gx - 0.75, gy - 0.75, 1.5, 1.5);
       ctx.save(); ctx.translate(T.tx, T.ty); ctx.scale(T.s, T.s);
       if (h.draw) h.draw(ctx, self);

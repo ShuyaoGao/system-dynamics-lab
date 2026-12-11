@@ -8,7 +8,7 @@
 (function (root) {
   'use strict';
   function TC(c) { return root.Theme ? root.Theme.c(c) : c; }
-  var COLORS = ['#ffd54f', '#4fc3f7', '#ff8a65', '#81c784', '#ba68c8', '#f06292', '#a1887f', '#90a4ae', '#dce775', '#4db6ac'];
+  var COLORS = ['#22d3ee', '#a78bfa', '#fb923c', '#34d399', '#f472b6', '#fbbf24', '#60a5fa', '#e879f9', '#a3e635', '#2dd4bf'];
 
   function fit(canvas) {
     var dpr = Math.min(2, root.devicePixelRatio || 1);
@@ -54,11 +54,21 @@
     var t = o.t || [], series = (o.series || []).filter(function (s) { return s.values; });
     var compact = !!o.compact;
     var padL = compact ? 40 : 52, padR = 10, padT = compact ? 8 : 10, padB = compact ? 20 : 26;
-    var legendH = series.length ? (compact ? 16 : 18) : 0;
-    padT += legendH;
-    var pw = W - padL - padR, ph = H - padT - padB;
     var font = (compact ? 10 : 11) + 'px "Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
     ctx.font = font;
+    // 图例排成几行（窄的时候自动换行，不再互相压住）
+    var lineH = compact ? 14 : 16, lines = [[]], lxw = padL, maxLines = 3;
+    series.forEach(function (s, i) {
+      if (s.nolegend) return;
+      var w = ctx.measureText(s.name || s.id).width + 28;
+      if (lxw + w - 6 > W - padR && lines[lines.length - 1].length) { lines.push([]); lxw = padL; }
+      lines[lines.length - 1].push({ s: s, i: i, x: lxw }); lxw += w;
+    });
+    if (o.legendB && series.length) { var wB = ctx.measureText(o.legendB).width; if (lxw + wB + 10 > W - padR) lines.push([]); }
+    if (lines.length > maxLines) lines = lines.slice(0, maxLines);
+    var legendH = series.length ? lines.length * lineH + 2 : 0;
+    padT += legendH;
+    var pw = W - padL - padR, ph = H - padT - padB;
     var layout = { padL: padL, padT: padT, pw: pw, ph: ph, t0: t.length ? t[0] : 0, t1: t.length ? t[t.length - 1] : 1 };
     if (!t.length || !series.length) { ctx.fillStyle = TC('#8b98a8'); ctx.fillText(o.empty || '还没有曲线：点「运行」', padL + 8, padT + 24); return layout; }
     var bands = o.bands || [];
@@ -123,17 +133,15 @@
     }
     // 图例
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    var lx = padL, ly = compact ? 8 : 9;
-    series.forEach(function (s, i) {
-      if (s.nolegend) return;
-      var color = TC(s.color || COLORS[i % COLORS.length]), name = s.name || s.id;
-      var tw = ctx.measureText(name).width;
-      if (lx + tw + 22 > W - padR) return;
-      ctx.fillStyle = color; ctx.fillRect(lx, ly - 2, 12, 4);
-      ctx.fillStyle = TC('#c3cdd9'); ctx.fillText(name, lx + 16, ly);
-      lx += tw + 28;
+    var ly0 = compact ? 8 : 9;
+    lines.forEach(function (line, k) {
+      line.forEach(function (it) {
+        var ly = ly0 + k * lineH, color = TC(it.s.color || COLORS[it.i % COLORS.length]);
+        ctx.fillStyle = color; ctx.fillRect(it.x, ly - 2, 12, 4);
+        ctx.fillStyle = TC('#c3cdd9'); ctx.fillText(it.s.name || it.s.id, it.x + 16, ly);
+      });
     });
-    if (o.legendB) { ctx.fillStyle = TC('#8b98a8'); ctx.textAlign = 'right'; ctx.fillText(o.legendB, W - padR, ly); }
+    if (o.legendB) { ctx.fillStyle = TC('#8b98a8'); ctx.textAlign = 'right'; ctx.fillText(o.legendB, W - padR, ly0 + (series.length ? (lines.length - 1) * lineH : 0)); }
     return layout;
   }
 

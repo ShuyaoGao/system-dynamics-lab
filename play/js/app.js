@@ -27,7 +27,7 @@
 
   /* ------------------------------------------------------------------ 模型 */
   function paramsOf(m) { var o = {}; (m.elements || []).forEach(function (e) { if (e.type === 'param') o[e.id] = +e.value; }); return o; }
-  function loadModel(m, keepView) {
+  function loadModel(m, keepView, noHist) {
     S.model = m;
     m.time = m.time || { start: 0, end: 50, dt: 0.25, method: 'euler' };
     m.cld = m.cld || { nodes: [], edges: [] }; m.plots = m.plots || {}; m.elements = m.elements || [];
@@ -38,6 +38,8 @@
     if (!keepView) setView(m.cld.nodes.length ? S.view : 'sfd');
     renderOpts(); renderExplain(); runModel(); renderEditor();
     cld.fit(); sfd.fit();
+    if (!noHist) histReset();
+    S.mc = null;
     scheduleAutosave();
   }
   function loadBuiltin(id) { var m = SDModels.get(id); if (m) loadModel(m); return m; }
@@ -86,7 +88,25 @@
   function onModelEdited(fromSfd) {
     if (S.model.builtin) { S.model.builtin = null; S.model.name = S.model.name.replace(/（已修改）$/, '') + '（已修改）'; $('#model-name').textContent = S.model.name; }
     if (fromSfd) { renderOpts(); runModel(); renderEditor(); } else renderLoops();
-    scheduleAutosave(); checkTasks();
+    scheduleAutosave(); histSoon(); checkTasks();
+  }
+  /* 撤销 / 重做：每次改动后把整个模型存一份快照（连续拖动合并成一步） */
+  var HI = { stack: [], pos: -1, t: null };
+  function histReset() { clearTimeout(HI.t); HI.t = null; HI.stack = [JSON.stringify(S.model)]; HI.pos = 0; }
+  function histPush() {
+    clearTimeout(HI.t); HI.t = null;
+    var j = JSON.stringify(S.model); if (j === HI.stack[HI.pos]) return;
+    HI.stack = HI.stack.slice(0, HI.pos + 1); HI.stack.push(j);
+    if (HI.stack.length > 80) HI.stack.shift();
+    HI.pos = HI.stack.length - 1;
+  }
+  function histSoon() { clearTimeout(HI.t); HI.t = setTimeout(histPush, 450); }
+  function histGo(d) {
+    if (HI.t) histPush();
+    var np = HI.pos + d;
+    if (np < 0 || np >= HI.stack.length) { toast(d < 0 ? '没有可以撤销的了' : '没有可以重做的了'); return false; }
+    HI.pos = np; loadModel(JSON.parse(HI.stack[np]), true, true);
+    toast(d < 0 ? '已撤销' : '已重做', 900); return true;
   }
   var autosaveT = null;
   function scheduleAutosave() { clearTimeout(autosaveT); autosaveT = setTimeout(function () { lsSet(LS_CUR, JSON.stringify(S.model)); }, 400); }
@@ -104,23 +124,25 @@
   }
   var TOOLS = {
     cld: [['select', '选择 / 拖动'], ['node', '加变量'], ['link', '连线'], ['delete', '删除']],
-    sfd: [['select', '选择 / 拖动'], ['stock', '加存量'], ['flow', '加流量'], ['aux', '加辅助变量'], ['param', '加参数'], ['delete', '删除']]
+    sfd: [['select', '选择 / 拖动'], ['stock', '加存量'], ['flow', '加流量'], ['aux', '加辅助变量'], ['param', '加参数'], ['lookup', '加查表'], ['delete', '删除']]
   };
   function renderTools() {
     var box = $('#stage-tools'), ed = S.view === 'cld' ? cld : sfd;
     if (S.mode === 'watch') { box.innerHTML = ''; return; }
     var cur = ed.tool();
     box.innerHTML = TOOLS[S.view].map(function (t) { return '<button class="tool' + (cur === t[0] ? ' on' : '') + '" data-tool="' + t[0] + '">' + t[1] + '</button>'; }).join('') +
-      '<button class="tool" data-act="fit">适应视图</button>' +
+      '<button class="tool" data-act="undo" title="撤销（Ctrl+Z）">↶ 撤销</button><button class="tool" data-act="redo" title="重做（Ctrl+Y）">↷ 重做</button><button class="tool" data-act="fit">适应视图</button>' +
       (S.view === 'cld' ? '<button class="tool" data-act="circle">圆形布局</button><button class="tool go" data-act="push">推一下</button><button class="tool" data-act="stop">复位</button>'
                         : '<button class="tool" data-act="derive">从方程生成回路图</button>');
   }
   $('#stage-tools').addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
     var ed = S.view === 'cld' ? cld : sfd;
-    if (b.dataset.tool) { ed.setTool(b.dataset.tool); renderTools(); hint(b.dataset.tool === 'link' ? '连线：从一个变量拖到另一个变量（或先点起点再点终点）；点连线切换 + / −' : b.dataset.tool === 'node' ? '点画布空白处放一个变量' : b.dataset.tool === 'delete' ? '点要删除的元素' : ''); return; }
+    if (b.dataset.tool) { ed.setTool(b.dataset.tool); renderTools(); hint(b.dataset.tool === 'link' ? '连线：从一个变量拖到另一个变量（或先点起点再点终点）；点连线切换 + / −' : b.dataset.tool === 'node' ? '点画布空白处放一个变量' : b.dataset.tool === 'delete' ? '点要删除的元素' : b.dataset.tool === 'lookup' ? '点空白处放一张查表：在下面填 [[x,y],...]，方程里写 表名(x)' : ''); return; }
+    if (b.dataset.act === 'undo') histGo(-1);
+    if (b.dataset.act === 'redo') histGo(1);
     if (b.dataset.act === 'fit') ed.fit();
-    if (b.dataset.act === 'circle') { var c = SDModels.circleLayout({ nodes: S.model.cld.nodes.map(function (n) { return { id: n.id, name: n.name }; }), edges: S.model.cld.edges }); S.model.cld.nodes = c.nodes; cld.setModel(S.model.cld); cld.fit(); scheduleAutosave(); }
+    if (b.dataset.act === 'circle') { var c = SDModels.circleLayout({ nodes: S.model.cld.nodes.map(function (n) { return { id: n.id, name: n.name }; }), edges: S.model.cld.edges }); S.model.cld.nodes = c.nodes; cld.setModel(S.model.cld); cld.fit(); scheduleAutosave(); histSoon(); }
     if (b.dataset.act === 'push') doPush();
     if (b.dataset.act === 'stop') cld.reset();
     if (b.dataset.act === 'derive') deriveCld();
@@ -135,7 +157,7 @@
     var nodes = g.nodes.filter(function (n) { return n.type !== 'param'; });
     var ids = {}; nodes.forEach(function (n) { ids[n.id] = 1; });
     var c = SDModels.circleLayout({ nodes: nodes.map(function (n) { return { id: n.id, name: n.name }; }), edges: g.edges.filter(function (e) { return ids[e.from] && ids[e.to]; }) });
-    S.model.cld = c; cld.setModel(c); cld.fit(); setView('cld'); toast('已按方程生成回路图（符号按当前数值的偏导推出）'); scheduleAutosave(); checkTasks();
+    S.model.cld = c; cld.setModel(c); cld.fit(); setView('cld'); toast('已按方程生成回路图（符号按当前数值的偏导推出）'); scheduleAutosave(); histSoon(); checkTasks();
   }
 
   /* ------------------------------------------------------------------ 动画循环 */
@@ -153,16 +175,20 @@
     var m = S.model, box = $('#opts');
     if (S.mode === 'watch') { box.hidden = true; return; }
     box.hidden = false;
-    var lib = SDModels.list(), chapters = {};
-    lib.forEach(function (x) { (chapters[x.chapter] = chapters[x.chapter] || []).push(x); });
+    var lib = SDModels.list(), chapters = {}, pages = {};
+    lib.forEach(function (x) { if (x.page) (pages[x.page] = pages[x.page] || []).push(x); else (chapters[x.chapter] = chapters[x.chapter] || []).push(x); });
+    var optOf = function (x) { return '<option value="' + x.id + '"' + (m.builtin === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; };
     var saved = savedList();
-    var html = '<div class="opt-row"><span class="lab">内置模型</span><select id="model-select">' +
-      '<option value="">— 选一个内置模型 —</option>' +
+    var html = '<div class="opt-row"><button class="btn small lib-btn" id="b-lib">📚 案例库</button><select id="model-select">' +
+      '<option value="">— 选一个内置案例 —</option>' +
+      Object.keys(pages).sort(function (a, b) { return a - b; }).map(function (pg) {
+        return '<optgroup label="讲义第 ' + pg + ' 页">' + pages[pg].map(optOf).join('') + '</optgroup>';
+      }).join('') +
       Object.keys(chapters).sort(function (a, b) { return a - b; }).map(function (ch) {
-        return '<optgroup label="第 ' + ch + ' 讲">' + chapters[ch].map(function (x) { return '<option value="' + x.id + '"' + (m.builtin === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</optgroup>';
+        return '<optgroup label="课程第 ' + ch + ' 讲">' + chapters[ch].map(optOf).join('') + '</optgroup>';
       }).join('') +
       (saved.length ? '<optgroup label="我保存的">' + saved.map(function (s, i) { return '<option value="saved:' + i + '">' + esc(s.name) + '</option>'; }).join('') + '</optgroup>' : '') +
-      '</select><button class="btn small" id="b-new">新建空白</button></div>';
+      '</select><button class="btn small" id="b-new">新建空白</button><button class="btn small" id="b-rename" title="改模型的名字和说明">改名 / 说明</button></div>';
     if (m.presets && m.presets.length) {
       html += '<div class="opt-row"><span class="lab">预设</span>' + m.presets.map(function (p, i) { return '<button class="preset" data-preset="' + i + '" title="' + esc(p.note || '') + '">' + esc(p.name) + '</button>'; }).join('') + '</div>';
     }
@@ -187,18 +213,22 @@
     html += '<div class="opt-row" id="cld-row"><span class="lab">回路强度</span><input type="range" id="gain" min="0.3" max="2" step="0.05" value="' + cld.gain + '"><span class="ms" id="gain-v">' + cld.gain.toFixed(2) + '</span>' +
       '<span class="desc">推一下后：增强回路越转越大、调节回路回到原位、带延迟的调节回路振荡（双击变量也能推）</span></div>';
     html += '<div class="opt-row" id="file-row"><button class="btn small" id="b-download">下载 .json</button><button class="btn small" id="b-open">打开 .json</button>' +
-      '<button class="btn small" id="b-save">保存到浏览器</button><button class="btn small" id="b-png">导出 PNG</button><button class="btn small" id="b-md">导出方程表 .md</button></div>';
+      '<button class="btn small" id="b-save">保存到浏览器</button><button class="btn small" id="b-png">导出 PNG</button><button class="btn small" id="b-md">导出方程表 .md</button><button class="btn small" id="b-csv" title="所有变量每一步的数值，可用 Excel 打开">导出数据 .csv</button>' +
+      '<span class="desc">.json 存下整个模型（两张图的位置、方程、参数、预设）；在别的电脑上「打开 .json」或把文件拖进窗口就能完整复现。</span></div>';
     box.innerHTML = html;
     $('#model-select').addEventListener('change', function () {
       var v = this.value; if (!v) return;
       if (v.indexOf('saved:') === 0) { var s = saved[+v.slice(6)]; if (s) loadModel(copyModel(s.model)); }
       else loadBuiltin(v);
     });
+    $('#b-lib').addEventListener('click', function () { openLib(); });
+    $('#b-rename').addEventListener('click', renameModel);
+    $('#b-csv').addEventListener('click', exportCsv);
     $('#b-new').addEventListener('click', function () { loadModel(SDModels.blank()); setView('cld'); toast('空白模型：左上角切「回路图 / 存量流量图」，用工具栏加元素'); });
     $$('#opts .preset').forEach(function (b) { b.addEventListener('click', function () { applyPreset(+b.dataset.preset); }); });
     $$('#params .prow').forEach(function (row) {
       var id = row.dataset.id, r = row.querySelector('.pr'), n = row.querySelector('.pn');
-      var set = function (v) { var e = S.model.elements.filter(function (x) { return x.id === id; })[0]; if (!e) return; e.value = +v; r.value = v; n.value = v; sfd.render(); runModel(); scheduleAutosave(); };
+      var set = function (v) { var e = S.model.elements.filter(function (x) { return x.id === id; })[0]; if (!e) return; e.value = +v; r.value = v; n.value = v; sfd.render(); runModel(); scheduleAutosave(); histSoon(); };
       r.addEventListener('input', function () { set(r.value); });
       n.addEventListener('change', function () { set(n.value); });
     });
@@ -206,10 +236,10 @@
       $('#' + id).addEventListener('change', function () {
         var v = +this.value; if (!isFinite(v)) return;
         if (id === 't-start') S.model.time.start = v; else if (id === 't-end') S.model.time.end = v; else S.model.time.dt = v;
-        runModel({ sweep: true }); scheduleAutosave();
+        runModel({ sweep: true }); scheduleAutosave(); histSoon();
       });
     });
-    $('#t-method').addEventListener('change', function () { S.model.time.method = this.value; runModel({ sweep: true }); scheduleAutosave(); });
+    $('#t-method').addEventListener('change', function () { S.model.time.method = this.value; runModel({ sweep: true }); scheduleAutosave(); histSoon(); });
     $('#b-run').addEventListener('click', function () { runModel({ sweep: true }); });
     $('#b-saveB').addEventListener('click', saveB);
     if ($('#b-clearB')) $('#b-clearB').addEventListener('click', function () { S.runB = null; S.runBLabel = ''; renderOpts(); renderChart(); renderPanel(); });
@@ -227,8 +257,8 @@
     if (p.time) Object.assign(S.model.time, p.time);
     $$('#opts .preset').forEach(function (b, j) { b.classList.toggle('on', j === i); });
     renderOpts(); $$('#opts .preset')[i].classList.add('on'); sfd.render(); runModel({ sweep: true });
-    if (p.note) toast(p.name + (p.note ? '：' + p.note : ''), 2500);
-    scheduleAutosave();
+    if (p.note) toast(p.name + (p.note ? '：' + p.note : ''), 3200);
+    scheduleAutosave(); histSoon();
   }
   function saveB() {
     if (!S.run) { toast('先跑出一条曲线'); return; }
@@ -321,7 +351,7 @@
   function renderChart() {
     var c = $('#chart');
     if (!S.run) { chartLayout = Charts.timeSeries(c, { t: [], series: [], empty: '方程有问题，改好后再运行' }); return; }
-    chartLayout = Charts.timeSeries(c, { t: S.run.t, series: chartSeries(), cursorT: S.run.t[S.cursorIdx], cursorIdx: S.cursorIdx, xlabel: '时间', compact: TOUCH.touchp, legendB: S.runB ? S.runBLabel + '（虚线）' : '' });
+    chartLayout = Charts.timeSeries(c, { t: S.run.t, series: chartSeries(), cursorT: S.run.t[S.cursorIdx], cursorIdx: S.cursorIdx, xlabel: (S.model.plots && S.model.plots.xlabel) || '时间', compact: TOUCH.touchp, legendB: S.runB ? S.runBLabel + '（虚线）' : '' });
   }
   function setPanel(p) { S.panel = p; $$('.ptab').forEach(function (b) { b.classList.toggle('on', b.dataset.panel === p); }); renderPanel(); }
   function renderPanel() {
@@ -336,6 +366,7 @@
       body.innerHTML = '<div class="desc">t = <b>' + (S.run ? fmt(S.run.t[S.cursorIdx]) : '—') + '</b>（拖曲线下的时间轴看任意时刻）· 点一行在图里定位</div><div class="tblwrap"><table class="tbl"><tr><th>类型</th><th>名称</th><th>方程</th><th>当前值</th></tr>' + rows + '</table></div>';
       $$('#panel-body tr.click').forEach(function (tr) { tr.addEventListener('click', function () { if (S.view !== 'sfd') setView('sfd'); sfd.select(tr.dataset.id); renderEditor(); }); });
     } else if (S.panel === 'loops') renderLoops();
+    else if (S.panel === 'sens') renderSens();
     else renderPhase();
   }
   function flowsText(stock) {
@@ -387,6 +418,73 @@
     $('#ph-x').addEventListener('change', draw); $('#ph-y').addEventListener('change', draw);
     if (cands.length >= 2) draw(); else Charts.phase($('#phase'), { empty: '至少要两个变量才能画相图' });
   }
+  /* 敏感性分析：① 单参数扫描——一个参数在 ±r 范围内取若干个值，各跑一遍；② 蒙特卡洛——所有可调参数同时在 ±r 内随机取值，跑 N 遍，画区间带。 */
+  function rng(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function sensSweep(pid, r, n, vid) {
+    var p = S.model.elements.filter(function (e) { return e.id === pid; })[0], base = +p.value, out = [];
+    for (var k = 0; k < n; k++) {
+      var val = base * (1 - r + 2 * r * k / (n - 1)); if (base === 0) val = (p.max == null ? 1 : p.max) * r * k / (n - 1);
+      var o = {}; o[pid] = val;
+      var res = SDEngine.run(S.model, { params: o });
+      if (res.ok && res.series[vid]) out.push({ value: val, values: res.series[vid] });
+    }
+    return out;
+  }
+  function sensMC(r, n, vid, seed) {
+    var ps = S.model.elements.filter(function (e) { return e.type === 'param' && !e.fixed; }), rnd = rng(seed || 20240607), runs = [];
+    for (var k = 0; k < n; k++) {
+      var o = {}; ps.forEach(function (p) { o[p.id] = +p.value * (1 + r * (2 * rnd() - 1)); });
+      var res = SDEngine.run(S.model, { params: o });
+      if (res.ok && res.series[vid]) runs.push(res.series[vid]);
+    }
+    if (!runs.length) return null;
+    var N = runs[0].length, q = { p5: [], p25: [], p50: [], p75: [], p95: [] }, col = new Array(runs.length);
+    for (var i = 0; i < N; i++) {
+      for (var j = 0; j < runs.length; j++) col[j] = runs[j][i];
+      var sorted = col.slice().sort(function (a, b) { return a - b; }), at = function (f) { return sorted[Math.min(sorted.length - 1, Math.round(f * (sorted.length - 1)))]; };
+      q.p5.push(at(0.05)); q.p25.push(at(0.25)); q.p50.push(at(0.5)); q.p75.push(at(0.75)); q.p95.push(at(0.95));
+    }
+    q.count = runs.length; return q;
+  }
+  function renderSens() {
+    var body = $('#panel-body'), m = S.model;
+    var ps = m.elements.filter(function (e) { return e.type === 'param' && !e.fixed; });
+    var cands = m.elements.filter(function (e) { return e.type !== 'param' && e.type !== 'lookup' && S.run && S.run.series[e.id]; });
+    if (!S.run || !ps.length || !cands.length) { body.innerHTML = '<div class="desc">敏感性分析需要：模型能跑通，并且至少有一个可调参数（滑块）。</div>'; return; }
+    var st = S.sens = S.sens || { mode: 'sweep', r: 0.2, n: 7 };
+    if (!cands.some(function (e) { return e.id === st.v; })) st.v = (chartSeries()[0] || {}).id || cands[0].id;
+    if (!ps.some(function (e) { return e.id === st.p; })) st.p = ps[0].id;
+    var sel = function (id, arr, cur) { return '<select id="' + id + '">' + arr.map(function (e) { return '<option value="' + esc(e[0]) + '"' + (String(cur) === String(e[0]) ? ' selected' : '') + '>' + esc(e[1]) + '</option>'; }).join('') + '</select>'; };
+    body.innerHTML = '<div class="opt-row"><span class="lab">方式</span>' + sel('sn-mode', [['sweep', '单参数扫描'], ['mc', '蒙特卡洛（全部参数一起抖）']], st.mode) +
+      '<span class="lab">看哪个变量</span>' + sel('sn-v', cands.map(function (e) { return [e.id, e.name || e.id]; }), st.v) + '</div>' +
+      '<div class="opt-row">' + (st.mode === 'sweep' ? '<span class="lab">参数</span>' + sel('sn-p', ps.map(function (e) { return [e.id, e.name || e.id]; }), st.p) : '') +
+      '<span class="lab">幅度</span>' + sel('sn-r', [[0.1, '±10%'], [0.2, '±20%'], [0.3, '±30%'], [0.5, '±50%']], st.r) +
+      (st.mode === 'sweep' ? '<span class="lab">条数</span>' + sel('sn-n', [[5, '5'], [7, '7'], [11, '11']], st.n) : '<button class="btn small go" id="sn-go">抽样 200 次</button>') + '</div>' +
+      '<canvas id="sens" class="mini"></canvas><div class="desc" id="sn-text"></div>';
+    var bind = function (id, key, num) { var el = $('#' + id); if (el) el.addEventListener('change', function () { st[key] = num ? +this.value : this.value; S.mc = null; renderSens(); }); };
+    bind('sn-mode', 'mode'); bind('sn-v', 'v'); bind('sn-p', 'p'); bind('sn-r', 'r', true); bind('sn-n', 'n', true);
+    var t = S.run.t, base = S.run.series[st.v], last = base.length - 1, vname = nameOfEl(st.v);
+    if (st.mode === 'sweep') {
+      var runs = sensSweep(st.p, st.r, st.n, st.v), cols = ['#4fc3f7', '#81c784', '#dce775', '#ffd54f', '#ff8a65', '#f06292', '#ba68c8'];
+      var series = runs.map(function (r, i) { return { id: 'r' + i, name: fmt(r.value), values: r.values, color: cols[Math.round(i * (cols.length - 1) / Math.max(1, runs.length - 1))], width: 1.4 }; });
+      series.push({ id: 'base', name: '当前', values: base, color: '#ffffff', width: 2.4 });
+      Charts.timeSeries($('#sens'), { t: t, series: series, xlabel: (m.plots && m.plots.xlabel) || '时间' });
+      var ends = runs.map(function (r) { return r.values[last]; }), lo = Math.min.apply(null, ends), hi = Math.max.apply(null, ends);
+      var rel = Math.abs(base[last]) > 1e-12 ? (hi - lo) / Math.abs(base[last]) / (2 * st.r) : NaN;
+      $('#sn-text').innerHTML = '「' + esc(nameOfEl(st.p)) + '」从 ' + fmt(runs[0].value) + ' 到 ' + fmt(runs[runs.length - 1].value) + '（蓝 → 紫，粗线是当前值）：末时刻的「' + esc(vname) + '」在 <b>' + fmt(lo) + ' ～ ' + fmt(hi) + '</b> 之间（当前 ' + fmt(base[last]) + '）。' +
+        (isFinite(rel) ? '参数变 1%，结果大约变 <b>' + rel.toFixed(2) + '%</b>' + (rel > 1.5 ? '：很敏感，这个参数值得花力气估准。' : rel < 0.3 ? '：不敏感，粗估就够。' : '。') : '') + ' 曲线的形状变了没有，比数值变了多少更重要。';
+    } else {
+      var draw = function () {
+        var q = S.mc;
+        if (!q) { Charts.timeSeries($('#sens'), { t: t, series: [{ id: 'base', name: '当前', values: base, color: '#ffffff' }] }); $('#sn-text').textContent = '点「抽样 200 次」：所有可调参数同时在 ' + '±' + Math.round(st.r * 100) + '% 内随机取值，各跑一遍，看结果的区间有多宽。'; return; }
+        Charts.timeSeries($('#sens'), { t: t, bands: [{ lo: q.p5, hi: q.p95, color: '#4fc3f7', alpha: 0.18 }, { lo: q.p25, hi: q.p75, color: '#4fc3f7', alpha: 0.3 }],
+          series: [{ id: 'med', name: '中位数', values: q.p50, color: '#4fc3f7', width: 1.6 }, { id: 'base', name: '当前', values: base, color: '#ffffff', width: 2.2 }], xlabel: (m.plots && m.plots.xlabel) || '时间', legendB: '浅带 5%–95%，深带 25%–75%' });
+        $('#sn-text').innerHTML = q.count + ' 次抽样（随机种子固定，结果可复现）：末时刻的「' + esc(vname) + '」中位数 <b>' + fmt(q.p50[last]) + '</b>，90% 的结果落在 <b>' + fmt(q.p5[last]) + ' ～ ' + fmt(q.p95[last]) + '</b>。给结论时报这个区间，而不是一个点。';
+      };
+      $('#sn-go').addEventListener('click', function () { S.mc = sensMC(st.r, 200, st.v); draw(); });
+      draw();
+    }
+  }
   function nameOfEl(id) { var e = S.model.elements.filter(function (x) { return x.id === id; })[0]; return e ? (e.name || id) : id; }
   $('#cursor').addEventListener('input', function () { if (S.anim) { cancelAnimationFrame(S.anim); S.anim = null; } setCursor(this.value / 1000); });
   $$('.ptab').forEach(function (b) { b.addEventListener('click', function () { setPanel(b.dataset.panel); }); });
@@ -399,13 +497,23 @@
   });
 
   /* ------------------------------------------------------------------ 说明区 / 观看 / 练习 */
+  var KIND = { fig: '讲义图表', 'case': '讲义案例', arch: '系统基模', answer: '想一想 · 参考答案' };
+  function qaHtml(m) {
+    var h = '';
+    if (m.tips && m.tips.length) h += '<ul class="tips">' + m.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
+    var qa = [];
+    if (m.q) qa.push({ q: m.q, a: m.a || [] });
+    (SDModels.notes || []).forEach(function (n) { if (m.kind === 'arch' && n.page === m.page) qa.push({ q: n.q, a: [].concat(n.a || []) }); });
+    qa.forEach(function (x) { h += '<details class="qa"><summary>' + esc(x.q) + '<span class="src">　点开看参考答案</span></summary>' + x.a.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</details>'; });
+    return h;
+  }
   function renderExplain() {
     var box = $('#explain'), m = S.model;
     if (S.mode === 'watch') {
       box.innerHTML = '<div class="opt-row"><button class="btn go" id="w-play">' + (S.watch.playing ? '暂停' : '播放') + '</button><button class="btn" id="w-prev">上一个</button><button class="btn" id="w-next">下一个</button>' +
         '<span class="lab">速度</span><select id="w-speed"><option value="1"' + (S.watch.speed === 1 ? ' selected' : '') + '>1×</option><option value="2"' + (S.watch.speed === 2 ? ' selected' : '') + '>2×</option><option value="0.5"' + (S.watch.speed === 0.5 ? ' selected' : '') + '>慢</option></select>' +
         '<span class="status">' + (S.watch.idx + 1) + ' / ' + SDModels.all.length + '</span></div>' +
-        '<p><b>' + esc(m.name) + '</b>　<span class="src">' + esc(m.chapter ? '第 ' + m.chapter + ' 讲 · ' + m.source : '') + '</span></p><p>' + esc(m.about || '') + '</p>' +
+        '<p><b>' + esc(m.name) + '</b>　<span class="src">' + esc(m.chapter ? '第 ' + m.chapter + ' 讲 · ' + m.source : (m.page ? m.source + ' · ' + (KIND[m.kind] || '') : '')) + '</span></p><p>' + esc(m.about || '') + '</p>' +
         (m.exercise ? '<p class="desc">推荐练习：' + esc(m.exercise) + '（切到「我来建」就能动手）</p>' : '');
       $('#w-play').addEventListener('click', function () { S.watch.playing = !S.watch.playing; if (S.watch.playing) watchStep(); else clearTimeout(S.watch.timer); renderExplain(); });
       $('#w-prev').addEventListener('click', function () { watchGo(S.watch.idx - 1); });
@@ -414,9 +522,48 @@
       return;
     }
     if (S.mode === 'practice') { renderTasks(); return; }
-    box.innerHTML = '<p><b>' + esc(m.name) + '</b>' + (m.chapter ? '　<span class="src">第 ' + m.chapter + ' 讲 · ' + esc(m.source) + '</span>' : '') + '</p>' +
+    box.innerHTML = '<p><b>' + esc(m.name) + '</b>' + (m.chapter ? '　<span class="src">第 ' + m.chapter + ' 讲 · ' + esc(m.source) + '</span>' : m.page ? '　<span class="src">' + esc(m.source) + ' · ' + (KIND[m.kind] || '') + '</span>' : '') + '</p>' +
       (m.about ? '<p>' + esc(m.about) + '</p>' : '<p class="desc">自建模型：存量流量图里每个元素一个方程，参数自动变成滑块；回路图里画圈、推一下看它怎么转。</p>') +
-      (m.exercise ? '<p class="desc"><b>推荐练习：</b>' + esc(m.exercise) + '</p>' : '');
+      (m.exercise ? '<p class="desc"><b>推荐练习：</b>' + esc(m.exercise) + '</p>' : '') + qaHtml(m);
+  }
+
+  /* ------------------------------------------------------------------ 案例库 */
+  function libCard(x) {
+    var badge = x.page ? (KIND[x.kind] || '讲义') : '课程模型';
+    return '<button class="lib-item k-' + (x.page ? x.kind : 'course') + '" data-id="' + esc(x.id) + '"><b>' + esc(x.name) + '</b><span class="badge">' + badge + '</span>' +
+      '<span class="lib-about">' + esc(x.q && x.kind === 'answer' ? x.q : (x.about || '')) + '</span></button>';
+  }
+  function renderLib() {
+    var q = ($('#lib-q').value || '').trim().toLowerCase(), by = {};
+    SDModels.list().forEach(function (x) { by[x.id] = x; });
+    var hit = function (x) { return !q || (x.name + ' ' + (x.about || '') + ' ' + (x.q || '') + ' ' + (x.source || '') + ' ' + (KIND[x.kind] || '')).toLowerCase().indexOf(q) >= 0; };
+    var h = '', total = 0;
+    (SDModels.catalog || []).forEach(function (part) {
+      var ph = '';
+      part.groups.forEach(function (g) {
+        var items = g.items.map(function (id) { return by[id]; }).filter(function (x) { return x && (hit(x) || (q && (g.title + g.note).toLowerCase().indexOf(q) >= 0)); });
+        if (!items.length) return; total += items.length;
+        ph += '<div class="lib-group"><h4>' + esc(g.title) + (g.note ? '<span class="src">　' + esc(g.note) + '</span>' : '') + '</h4><div class="lib-grid">' + items.map(libCard).join('') + '</div></div>';
+      });
+      if (ph) h += '<h3 class="lib-part">' + esc(part.part) + '</h3>' + ph;
+    });
+    $('#lib-body').innerHTML = h || '<div class="desc">没有找到。换个词试试：延迟、基模、库存、想一想……</div>';
+    $$('#lib-body .lib-item').forEach(function (b) { b.addEventListener('click', function () { openLib(false); if (S.mode !== 'build') setMode('build'); loadBuiltin(b.dataset.id); }); });
+  }
+  function openLib(show) {
+    var box = $('#lib'); show = show == null ? true : show; box.hidden = !show;
+    if (show) { renderLib(); if (!TOUCH.touch) $('#lib-q').focus(); }
+  }
+  $('#lib-q').addEventListener('input', renderLib);
+  $('#lib-close').addEventListener('click', function () { openLib(false); });
+  $('#lib').addEventListener('click', function (ev) { if (ev.target === $('#lib')) openLib(false); });
+  $('#btn-lib').addEventListener('click', function () { openLib(); });
+  $('#menu-lib').addEventListener('click', function () { openLib(); });
+  function renameModel() {
+    var name = window.prompt('模型的名字：', S.model.name || ''); if (name == null) return;
+    var about = window.prompt('一两句话的说明（可留空）：', S.model.about || ''); if (about == null) about = S.model.about || '';
+    S.model.name = name.trim() || '未命名模型'; S.model.about = about; S.model.builtin = null;
+    $('#model-name').textContent = S.model.name; renderExplain(); renderOpts(); scheduleAutosave(); histSoon();
   }
   function watchGo(i) {
     clearTimeout(S.watch.timer);
@@ -513,30 +660,66 @@
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
+  var FORMAT = 'sd-lab-model';
+  /* 导出：整个模型加一个格式标记。导入时不依赖标记，只要有 elements 数组就认。 */
+  function modelFile() {
+    var m = copyModel(S.model), out = { format: FORMAT, formatVersion: 1, app: '系统动力学建模台 ' + (CR.VERSION || ''), savedAt: new Date().toISOString() };
+    delete m.builtin; Object.keys(m).forEach(function (k) { out[k] = m[k]; });
+    return out;
+  }
+  /* 导入：补齐缺的字段和位置（手写的 / 旧版的 / 别的工具转出来的 json 也能打开），已有的位置原样保留。 */
+  function normalizeModel(m) {
+    if (typeof m === 'string') m = JSON.parse(m);
+    if (m && m.model && Array.isArray(m.model.elements)) m = m.model;
+    if (!m || !Array.isArray(m.elements)) throw new Error('不是本工具的模型文件（缺少 elements）');
+    m = copyModel(m); delete m.format; delete m.formatVersion; delete m.app; delete m.savedAt;
+    m.builtin = null; m.name = m.name || '导入的模型'; m.source = m.source || '自建';
+    m.time = m.time || { start: 0, end: 50, dt: 0.25, method: 'euler' };
+    m.plots = m.plots || { series: [] }; m.presets = m.presets || [];
+    m.elements = m.elements.filter(function (e) { return e && e.id && /^(stock|flow|aux|param|lookup)$/.test(e.type); });
+    SDModels.autoLayout(m);
+    m.cld = SDModels.circleLayout({ nodes: (m.cld && m.cld.nodes) || [], edges: (m.cld && m.cld.edges) || [] });
+    var ids = {}; m.cld.nodes.forEach(function (n) { ids[n.id] = 1; });
+    m.cld.edges = m.cld.edges.filter(function (e) { return e && ids[e.from] && ids[e.to]; });
+    return m;
+  }
+  function openText(text, fname) {
+    try { var m = normalizeModel(text); loadModel(m); if (S.mode === 'watch') setMode('build'); toast('已打开：' + (m.name || fname || '')); return true; }
+    catch (e) { toast('打不开：' + (e.message || e), 3000); return false; }
+  }
+  function exportCsv() {
+    if (!S.run) { toast('先跑出一条曲线'); return; }
+    var ids = Object.keys(S.run.series), q = function (s) { return '"' + String(s).replace(/"/g, '""') + '"'; };
+    var lines = [['time'].concat(ids).join(','), [q('时间')].concat(ids.map(function (id) { return q(nameOfEl(id)); })).join(',')];
+    for (var i = 0; i <= S.run.n; i++) { var row = [S.run.t[i]]; for (var k = 0; k < ids.length; k++) row.push(S.run.series[ids[k]][i]); lines.push(row.join(',')); }
+    download((S.model.name || 'model').replace(/[\\/:*?"<>|]/g, '_') + '.csv', new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], { type: 'text/csv' }));
+    S.exported = true; checkTasks();
+  }
   function downloadJson() {
-    var m = copyModel(S.model); delete m.builtin;
+    var m = modelFile();
     download((m.name || 'model').replace(/[\\/:*?"<>|]/g, '_') + '.json', new Blob([JSON.stringify(m, null, 1)], { type: 'application/json' }));
     S.exported = true; checkTasks();
   }
   $('#file-open').addEventListener('change', function () {
     var f = this.files && this.files[0]; if (!f) return;
     var rd = new FileReader();
-    rd.onload = function () {
-      try {
-        var m = JSON.parse(rd.result);
-        if (!m || !Array.isArray(m.elements)) throw new Error('不是本工具的模型文件');
-        m.builtin = null; loadModel(SDModels.autoLayout(m)); toast('已打开：' + (m.name || f.name));
-      } catch (e) { toast('打不开：' + (e.message || e)); }
-    };
+    rd.onload = function () { openText(rd.result, f.name); };
     rd.readAsText(f, 'utf-8'); this.value = '';
+  });
+  // 把 .json 文件直接拖进窗口也能打开
+  document.addEventListener('dragover', function (ev) { if (ev.dataTransfer && Array.prototype.indexOf.call(ev.dataTransfer.types || [], 'Files') >= 0) ev.preventDefault(); });
+  document.addEventListener('drop', function (ev) {
+    var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0]; if (!f) return;
+    ev.preventDefault();
+    var rd = new FileReader(); rd.onload = function () { openText(rd.result, f.name); }; rd.readAsText(f, 'utf-8');
   });
   function exportPng() {
     var stage = S.view === 'cld' ? $('#stage-cld') : $('#stage-sfd'), chart = $('#chart');
     var W = Math.max(stage.width, chart.width), H = stage.height + chart.height + 60;
     var c = document.createElement('canvas'); c.width = W; c.height = H;
-    var ctx = c.getContext('2d'); ctx.fillStyle = '#0f141b'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#ffd54f'; ctx.font = 'bold 22px ' + StageView.FONT; ctx.fillText(S.model.name || '', 16, 32);
-    ctx.fillStyle = '#8b98a8'; ctx.font = '13px ' + StageView.FONT; ctx.fillText((S.model.source ? '来源：' + S.model.source + ' · ' : '') + '系统动力学建模台', 16, 52);
+    var ctx = c.getContext('2d'); ctx.fillStyle = Theme.c('#0f141b'); ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = Theme.c('#ffd54f'); ctx.font = 'bold 22px ' + StageView.FONT; ctx.fillText(S.model.name || '', 16, 32);
+    ctx.fillStyle = Theme.c('#8b98a8'); ctx.font = '13px ' + StageView.FONT; ctx.fillText((S.model.source ? '来源：' + S.model.source + ' · ' : '') + '系统动力学建模台', 16, 52);
     ctx.drawImage(stage, 0, 60); ctx.drawImage(chart, 0, 60 + stage.height);
     c.toBlob(function (b) { if (b) download((S.model.name || 'model') + '.png', b); S.exported = true; checkTasks(); }, 'image/png');
   }
@@ -568,6 +751,12 @@
   $('#help-close').addEventListener('click', function () { toggleHelp(false); });
   $('#menu-help').addEventListener('click', function () { toggleHelp(true); });
   $('#ck-big').addEventListener('change', function () { document.body.classList.toggle('big', this.checked); setTimeout(function () { cld.render(); sfd.render(); renderChart(); }, 50); });
+  function redrawAll() { cld.render(); sfd.render(); renderChart(); if (S.panel === 'phase' || S.panel === 'sens') renderPanel(); }
+  function syncTheme() { var l = Theme.get() === 'light'; $('#btn-theme').textContent = l ? '🌙' : '☀'; $('#btn-theme').title = l ? '切换到深色背景（T）' : '切换到浅色背景（T）'; $('#menu-theme').textContent = l ? '换成深色背景' : '换成浅色背景'; }
+  Theme.onChange(function () { syncTheme(); redrawAll(); });
+  $('#btn-theme').addEventListener('click', function () { Theme.toggle(); });
+  $('#menu-theme').addEventListener('click', function () { Theme.toggle(); });
+  syncTheme();
   function doExit() {
     S.ended = true; clearTimeout(S.watch.timer); clearTimeout(S.watch.timer2); clearTimeout(autosaveT);
     if (S.anim) cancelAnimationFrame(S.anim); if (rafId) cancelAnimationFrame(rafId);
@@ -579,10 +768,21 @@
   $('#btn-exit').addEventListener('click', doExit); $('#menu-exit').addEventListener('click', doExit);
   document.addEventListener('keydown', function (ev) {
     if (ev.target && /INPUT|SELECT|TEXTAREA/.test(ev.target.tagName)) return;
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey) {
+      var k = ev.key.toLowerCase();
+      if (k === 'z' && S.mode !== 'watch') { ev.preventDefault(); histGo(ev.shiftKey ? 1 : -1); }
+      else if (k === 'y' && S.mode !== 'watch') { ev.preventDefault(); histGo(1); }
+      else if (k === 's') { ev.preventDefault(); downloadJson(); }
+      else if (k === 'o') { ev.preventDefault(); $('#file-open').click(); }
+      return;
+    }
+    if (!$('#lib').hidden) { if (ev.key === 'Escape') openLib(false); return; }
     if (ev.key === '1') setMode('watch'); else if (ev.key === '2') setMode('build'); else if (ev.key === '3') setMode('practice');
     else if (ev.key === ' ' && S.mode === 'watch') { ev.preventDefault(); $('#w-play') && $('#w-play').click(); }
     else if (ev.key === 'b' || ev.key === 'B') { $('#ck-big').checked = !$('#ck-big').checked; $('#ck-big').dispatchEvent(new Event('change')); }
     else if (ev.key === 'h' || ev.key === 'H' || ev.key === '?') toggleHelp();
+    else if (ev.key === 't' || ev.key === 'T') Theme.toggle();
+    else if (ev.key === 'l' || ev.key === 'L') openLib();
     else if (ev.key === 'Escape') { if (!$('#help').hidden) toggleHelp(false); else { (S.view === 'cld' ? cld : sfd).setTool('select'); renderTools(); hint(''); } }
     else if (ev.key === 'Delete' || ev.key === 'Backspace') { if (S.mode !== 'watch') { if (S.view === 'cld') cld.removeSelected(); else if (sfd.selected()) sfd.remove(sfd.selected()); } }
     else if (ev.key === 'p' || ev.key === 'P') { if (S.view === 'cld') doPush(); }
@@ -590,7 +790,7 @@
   });
   (function () {
     var t = '作者 ' + (CR.AUTHOR || 'Shuyao Gao') + (CR.AUTHOR_EMAIL ? '（' + CR.AUTHOR_EMAIL + '）' : '') + ' · ' + (CR.UNIVERSITY_EN || '') + ' · ' + (CR.UNIVERSITY_KO || '') +
-      ' · 代码 MIT，文档 CC BY 4.0 · 属于 ' + (CR.SERIES_NAME || 'AI 教学演示案例') + '系列 · 内置模型的方程与参数来自课程配套演示程序';
+      ' · 代码 MIT，文档 CC BY 4.0 · 属于 ' + (CR.SERIES_NAME || 'AI 教学演示案例') + '系列 · 课程模型的方程与参数来自课程配套演示程序；讲义案例是为说明结构而写的示意模型，数字不是实证估计';
     $('#foot').textContent = t; $('#foot').title = t;
   })();
   // 简单的鼠标提示
@@ -633,7 +833,7 @@
   if (!QS.has('nohelp') && !QS.has('selftest') && !lsGet(LS_HELP)) toggleHelp(true);
 
   window.__sdl = { S: S, cld: cld, sfd: sfd, setMode: setMode, setView: setView, setPanel: setPanel, loadBuiltin: loadBuiltin, loadModel: loadModel, runModel: runModel, doPush: doPush,
-                   applyPreset: applyPreset, saveB: saveB, mdTable: mdTable, deriveCld: deriveCld, TASKS: TASKS, checkTasks: checkTasks, TOUCH: function () { return TOUCH; }, watchStep: watchStep, sheets: sheets };
+                   applyPreset: applyPreset, saveB: saveB, mdTable: mdTable, modelFile: modelFile, normalizeModel: normalizeModel, openText: openText, histGo: histGo, histPush: histPush, openLib: openLib, sensSweep: sensSweep, sensMC: sensMC, deriveCld: deriveCld, TASKS: TASKS, checkTasks: checkTasks, TOUCH: function () { return TOUCH; }, watchStep: watchStep, sheets: sheets };
 
   /* ------------------------------------------------------------------ 截图场景 / 自检 */
   var shot = QS.get('shot');
@@ -700,6 +900,31 @@
       if (S.model.cld.edges.length !== 2) throw new Error('json roundtrip lost edges');
       var md = mdTable(); if (md.indexOf('| 从 | 到 |') < 0) throw new Error('md export missing CLD');
       S.exported = true;
+      // 新功能：导出 → 导入完整复现、撤销 / 重做、敏感性、案例库、主题
+      loadBuiltin('lec_pig'); applyPreset(4);
+      var f1 = JSON.stringify(modelFile()), r1 = Array.prototype.slice.call(S.run.series.Pr), pos1 = JSON.stringify(S.model.elements.map(function (e) { return [e.id, e.x, e.y]; }).concat(S.model.cld.nodes.map(function (n) { return [n.id, n.x, n.y]; })));
+      loadModel(SDModels.blank()); if (!openText(f1)) throw new Error('reimport failed');
+      var r2 = S.run.series.Pr, pos2 = JSON.stringify(S.model.elements.map(function (e) { return [e.id, e.x, e.y]; }).concat(S.model.cld.nodes.map(function (n) { return [n.id, n.x, n.y]; })));
+      for (i = 0; i < r1.length; i++) if (r1[i] !== r2[i]) throw new Error('reimported model gives different numbers');
+      if (pos1 !== pos2) throw new Error('reimported model lost positions');
+      log.push('json export/import reproduces ' + r1.length + ' points and all positions');
+      if (!openText(JSON.stringify({ elements: [{ type: 'stock', id: 'X', init: '1' }, { type: 'flow', id: 'g', eq: '0.1 * X', to: 'X' }], cld: { nodes: ['a', 'b'], edges: [['a', 'b', 1], ['b', 'a', -1]] } }))) throw new Error('minimal json rejected');
+      if (!S.run || S.model.cld.edges.length !== 2 || S.model.elements[0].x == null) throw new Error('minimal json not normalised');
+      loadBuiltin('lec_bathtub'); var n0 = S.model.elements.length; sfd.addElement('aux', 500, 100); onModelEdited(true); histPush();
+      if (S.model.elements.length !== n0 + 1) throw new Error('add failed'); histGo(-1);
+      if (S.model.elements.length !== n0) throw new Error('undo failed'); histGo(1);
+      if (S.model.elements.length !== n0 + 1) throw new Error('redo failed');
+      log.push('undo/redo ok');
+      loadBuiltin('lec_bass'); setPanel('sens'); renderPanel();
+      var sw = sensSweep('q', 0.2, 5, 'adopt'), mc = sensMC(0.2, 30, 'adopt');
+      if (sw.length !== 5 || !mc || !(mc.p95[100] >= mc.p5[100])) throw new Error('sensitivity failed');
+      S.sens.mode = 'mc'; S.mc = mc; renderPanel(); S.sens.mode = 'sweep';
+      log.push('sensitivity ok');
+      openLib(); var nlib = $$('#lib-body .lib-item').length; if (nlib < 40) throw new Error('library too small: ' + nlib);
+      $('#lib-q').value = '基模'; renderLib(); if ($$('#lib-body .lib-item').length < 8) throw new Error('library search failed'); $('#lib-q').value = ''; openLib(false);
+      log.push('library items ' + nlib);
+      var th0 = Theme.get(); Theme.toggle(); if (Theme.get() === th0 || document.documentElement.getAttribute('data-theme') !== Theme.get()) throw new Error('theme toggle failed'); Theme.set(th0);
+      log.push('theme ok');
       loadBuiltin('lv'); setPanel('phase'); renderPanel();
       setMode('practice'); checkTasks(); log.push('tasks ' + Object.keys(S.tasks).length);
       document.body.classList.add('big'); renderChart();

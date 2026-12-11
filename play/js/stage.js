@@ -7,6 +7,7 @@
  */
 (function (root) {
   'use strict';
+  function TC(c) { return root.Theme ? root.Theme.c(c) : c; }
   var VW = 1000, VH = 560;
 
   function create(canvas, h) {
@@ -36,7 +37,7 @@
       var ctx = canvas.getContext('2d'), T = transform();
       ctx.setTransform(self.dpr, 0, 0, self.dpr, 0, 0);
       ctx.clearRect(0, 0, self.w, self.hgt);
-      ctx.fillStyle = '#0b1016'; ctx.fillRect(0, 0, self.w, self.hgt);
+      ctx.fillStyle = TC('#0b1016'); ctx.fillRect(0, 0, self.w, self.hgt);
       ctx.save(); ctx.translate(T.tx, T.ty); ctx.scale(T.s, T.s);
       if (h.draw) h.draw(ctx, self);
       ctx.restore();

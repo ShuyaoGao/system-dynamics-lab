@@ -29,13 +29,13 @@ body.touchp .brand .logo { margin-right: 3px; }
 body.touchp #tabs { margin-left: 0; flex: 1 1 auto; min-width: 0; gap: 2px; padding: 2px; }
 body.touchp .tab { padding: 0 8px; min-height: 44px; font-size: 14px; flex: 1 1 0; }
 body.touchp .tab .short { display: inline; }
-body.touchp #menu-btn { display: block; flex: none; width: 44px; height: 44px; font: inherit; font-size: 20px; line-height: 1; background: #1e2834; color: var(--text); border: 1px solid #3a4a60; border-radius: 10px; }
+body.touchp #menu-btn { display: block; flex: none; width: 44px; height: 44px; font: inherit; font-size: 20px; line-height: 1; background: var(--c-1e2834); color: var(--text); border: 1px solid var(--c-3a4a60); border-radius: 10px; }
 body.touchp #menu:not([hidden]) { display: grid; position: fixed; z-index: 60; right: max(8px, env(safe-area-inset-right)); top: calc(env(safe-area-inset-top) + 56px); min-width: 210px;
-  background: #18202b; border: 1px solid #33425a; border-radius: 12px; padding: 6px; gap: 2px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  background: var(--c-18202b); border: 1px solid var(--c-33425a); border-radius: 12px; padding: 6px; gap: 2px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 body.touchp #menu button { font: inherit; font-size: 15px; text-align: left; min-height: 46px; padding: 0 14px; border: none; border-radius: 8px; background: transparent; color: var(--text); }
-body.touchp #menu button:active { background: #2a3546; }
-body.touchp #menu .sep { height: 1px; background: #33425a; margin: 4px 6px; }
-body.touchp #menu #menu-exit { color: #ffb3b3; }
+body.touchp #menu button:active { background: var(--c-2a3546); }
+body.touchp #menu .sep { height: 1px; background: var(--c-33425a); margin: 4px 6px; }
+body.touchp #menu #menu-exit { color: var(--c-ffb3b3); }
 
 /* ---- 主区：单列 ---- */
 body.touchp #main { display: block; padding: 6px 8px calc(64px + env(safe-area-inset-bottom)); }
@@ -100,8 +100,8 @@ body.touchp.m-build #main, body.touchp.m-practice #main { padding-bottom: calc(6
 
 /* ---- 底部大按钮 + 全屏面板 ---- */
 #mob-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; gap: 6px; padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
-  background: rgba(15,20,27,.95); border-top: 1px solid #263244; }
-.mbtn { flex: 1 1 0; min-height: 48px; font: inherit; font-size: 15px; font-weight: bold; border: none; border-radius: 12px; background: #2a3546; color: var(--accent); touch-action: none; }
+  background: var(--glass); border-top: 1px solid var(--c-263244); }
+.mbtn { flex: 1 1 0; min-height: 48px; font: inherit; font-size: 15px; font-weight: bold; border: none; border-radius: 12px; background: var(--c-2a3546); color: var(--accent); touch-action: none; }
 .mbtn.primary { background: var(--green); color: #fff; }
 body.touchp.sheet-panel #right { display: block; position: fixed; inset: 0; z-index: 50; overflow-y: auto; overflow-x: hidden; background: var(--bg);
   padding: calc(env(safe-area-inset-top) + 8px) max(8px, env(safe-area-inset-right)) calc(76px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
@@ -111,7 +111,7 @@ body.touchp.sheet-panel #ptabs, body.touchp.sheet-panel #panel-body, body.touchp
 body.touchp.sheet-panel #panel-body { display: block; }
 body.touchp.sheet-panel #mob-bar { display: none; }
 body.touchp.sheet-panel #panel-close { display: block; position: fixed; z-index: 55; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 12px);
-  font: inherit; font-size: 16px; font-weight: bold; min-height: 48px; min-width: 150px; padding: 0 26px; border: none; border-radius: 24px; background: var(--accent); color: #1a1400; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+  font: inherit; font-size: 16px; font-weight: bold; min-height: 48px; min-width: 150px; padding: 0 26px; border: none; border-radius: 24px; background: var(--accent); color: var(--c-1a1400); box-shadow: 0 6px 20px rgba(0,0,0,.5); }
 body.touchp.sheet-panel { overflow: hidden; height: 100dvh; }
 body.touchp canvas.mini { height: 240px; }
 
@@ -119,12 +119,12 @@ body.touchp canvas.mini { height: 240px; }
 body.touchp .modal, body.touchl .modal { align-items: stretch; }
 body.touchp .modal-box, body.touchl .modal-box { width: 100%; max-height: none; height: 100dvh; border-radius: 0; border: none; padding: 0; display: flex; flex-direction: column; }
 body.touchp .help-body, body.touchl .help-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: calc(env(safe-area-inset-top) + 16px) 16px 12px; }
-body.touchp .help-actions, body.touchl .help-actions { flex: none; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid #263244; background: #18202b; }
+body.touchp .help-actions, body.touchl .help-actions { flex: none; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--c-263244); background: var(--c-18202b); }
 body.touchp .big-btn, body.touchl .big-btn { width: 100%; min-height: 50px; font-size: 17px; }
 body.touchp .help-cards { grid-template-columns: 1fr; gap: 10px; }
-body.touch .help-touch { margin: 12px 0 4px; padding: 10px 12px; border: 1px solid #33425a; border-radius: 12px; background: #111821; color: #c3cdd9; font-size: 14px; line-height: 1.6; }
+body.touch .help-touch { margin: 12px 0 4px; padding: 10px 12px; border: 1px solid var(--c-33425a); border-radius: 12px; background: var(--c-111821); color: var(--c-c3cdd9); font-size: 14px; line-height: 1.6; }
 .help-touch svg { width: 100%; max-width: 420px; height: auto; display: block; margin: 0 auto; }
-.help-touch .kl { fill: #c3cdd9; font-size: 11px; } .help-touch .kk { fill: #ffffff; font-size: 9px; font-weight: bold; }
+.help-touch .kl { fill: var(--c-c3cdd9); font-size: 11px; } .help-touch .kk { fill: #ffffff; font-size: 9px; font-weight: bold; }
 .help-touch p { margin-top: 6px; } .help-touch b { color: var(--text); }
 .help-actions { margin-top: 4px; }
 
@@ -132,4 +132,9 @@ body.touch .help-touch { margin: 12px 0 4px; padding: 10px 12px; border: 1px sol
 body.touchl:not(.rot-ok):not(.m-watch) #rotate-hint:not([hidden]) { display: grid; position: fixed; inset: 0; z-index: 70; place-items: center; text-align: center; background: rgba(10,13,20,.94);
   color: var(--text); font-size: 15px; line-height: 1.7; padding: 20px; }
 #rotate-hint b { font-size: 20px; display: block; margin-bottom: 8px; color: var(--accent); }
-#rotate-hint button { margin-top: 14px; font: inherit; font-size: 15px; min-height: 44px; padding: 8px 20px; background: transparent; color: var(--text); border: 1px solid #3a4a60; border-radius: 10px; }
+#rotate-hint button { margin-top: 14px; font: inherit; font-size: 15px; min-height: 44px; padding: 8px 20px; background: transparent; color: var(--text); border: 1px solid var(--c-3a4a60); border-radius: 10px; }
+
+body.touchp #btn-lib, body.touchp #btn-theme { display: none; }
+body.touchp .lib-box { padding: 14px 12px; }
+body.touchp .lib-grid { grid-template-columns: 1fr; }
+body.touchp #ptabs { flex-wrap: wrap; }

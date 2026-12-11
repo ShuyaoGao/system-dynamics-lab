@@ -779,7 +779,7 @@
     m.builtin = id;
     return m;
   }
-  function list() { return M.map(function (m) { return { id: m.id, name: m.name, chapter: m.chapter, source: m.source, about: m.about, exercise: m.exercise }; }); }
+  function list() { return M.map(function (m) { return { id: m.id, name: m.name, chapter: m.chapter, page: m.page || null, kind: m.kind || null, source: m.source, about: m.about, exercise: m.exercise, q: m.q || null }; }); }
 
   function blank() {
     return { id: 'custom', name: '我的模型', chapter: null, source: '自建', about: '', exercise: '',

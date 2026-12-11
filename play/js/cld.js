@@ -18,6 +18,7 @@
  */
 (function (root) {
   'use strict';
+  function TC(c) { return root.Theme ? root.Theme.c(c) : c; }
   var SV = root.StageView, Loops = root.Loops;
   var H = 1 / 60, TAU_N = 0.5, TAU_D = 2.0, LAMBDA = 0.8, HIST = Math.ceil(TAU_D / H) + 4;
   var NODE_H = 36, FONT = 15;
@@ -136,7 +137,7 @@
       cld.edges.forEach(function (ed, ei) {
         var g = edgeGeom(ed); if (!g) return;
         var hi = hiEdges[ei], isSel = sel && sel.type === 'edge' && sel.index === ei;
-        ctx.strokeStyle = hi ? '#ffd54f' : isSel ? '#ffffff' : ed.sign < 0 ? '#7fb3ff' : ed.sign > 0 ? '#ffb199' : '#8b98a8';
+        ctx.strokeStyle = hi ? TC('#ffd54f') : isSel ? TC('#ffffff') : ed.sign < 0 ? TC('#7fb3ff') : ed.sign > 0 ? TC('#ffb199') : TC('#8b98a8');
         ctx.lineWidth = hi || isSel ? 3.5 : 2.2;
         ctx.setLineDash(ed.sign ? [] : [4, 4]);
         ctx.beginPath(); ctx.moveTo(g.p0.x, g.p0.y); ctx.quadraticCurveTo(g.c.x, g.c.y, g.p1.x, g.p1.y); ctx.stroke(); ctx.setLineDash([]);
@@ -147,13 +148,13 @@
         var side = g.self ? -1 : 1;
         var sx = q.x + nx * 14 * side, sy = q.y + ny * 14 * side;
         ctx.font = 'bold 16px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#0b1016'; ctx.beginPath(); ctx.arc(sx, sy, 10, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = ed.sign < 0 ? '#7fb3ff' : ed.sign > 0 ? '#ffb199' : '#8b98a8';
+        ctx.fillStyle = TC('#0b1016'); ctx.beginPath(); ctx.arc(sx, sy, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = ed.sign < 0 ? TC('#7fb3ff') : ed.sign > 0 ? TC('#ffb199') : TC('#8b98a8');
         ctx.fillText(ed.sign < 0 ? '−' : ed.sign > 0 ? '+' : '?', sx, sy + 0.5);
         // 延迟标记 ||
         if (ed.delay) {
           var m = bez(g, 0.5), tm = bezTan(g, 0.5), ml = Math.hypot(tm.x, tm.y) || 1, mx = -tm.y / ml, my = tm.x / ml;
-          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5;
+          ctx.strokeStyle = TC('#ffffff'); ctx.lineWidth = 2.5;
           [-4, 4].forEach(function (off) {
             var ox = m.x + tm.x / ml * off, oy = m.y + tm.y / ml * off;
             ctx.beginPath(); ctx.moveTo(ox - mx * 8, oy - my * 8); ctx.lineTo(ox + mx * 8, oy + my * 8); ctx.stroke();
@@ -163,13 +164,13 @@
         st.dots[ei].forEach(function (d) {
           var pt = bez(g, d.pos);
           ctx.globalAlpha = Math.min(1, 0.35 + d.amp);
-          ctx.fillStyle = d.sign < 0 ? '#4fc3f7' : '#ff6b6b';
+          ctx.fillStyle = d.sign < 0 ? TC('#4fc3f7') : TC('#ff6b6b');
           ctx.beginPath(); ctx.arc(pt.x, pt.y, 5 + 3 * Math.min(1, d.amp), 0, Math.PI * 2); ctx.fill();
           ctx.globalAlpha = 1;
         });
       });
       // 正在连线的预览
-      if (linkFrom && hover) { var a = nodeById(linkFrom); if (a) { ctx.strokeStyle = '#ffd54f'; ctx.setLineDash([6, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(hover.x, hover.y); ctx.stroke(); ctx.setLineDash([]); } }
+      if (linkFrom && hover) { var a = nodeById(linkFrom); if (a) { ctx.strokeStyle = TC('#ffd54f'); ctx.setLineDash([6, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(hover.x, hover.y); ctx.stroke(); ctx.setLineDash([]); } }
       // 回路标签
       loops.forEach(function (lp, i) {
         var cx = 0, cy = 0, n = 0;
@@ -177,34 +178,35 @@
         if (n < 2) { var nd0 = nodeById(lp.nodes[0]); if (!nd0) return; cx = nd0.x; cy = nd0.y - NODE_H - 30; n = 1; } else { cx /= n; cy /= n; }
         if (n === 2) { var a2 = nodeById(lp.nodes[0]), b2 = nodeById(lp.nodes[1]); if (a2 && b2) { var dx = b2.x - a2.x, dy = b2.y - a2.y, L = Math.hypot(dx, dy) || 1; cx += -dy / L * 0; cy += dx / L * 0; } }
         var r = hiLoop === i ? 19 : 15;
-        ctx.fillStyle = hiLoop === i ? '#ffd54f' : lp.sign > 0 ? 'rgba(255,138,101,.18)' : lp.sign < 0 ? 'rgba(79,195,247,.18)' : 'rgba(139,152,168,.2)';
-        ctx.strokeStyle = lp.sign > 0 ? '#ff8a65' : lp.sign < 0 ? '#4fc3f7' : '#8b98a8'; ctx.lineWidth = 1.5;
+        ctx.fillStyle = hiLoop === i ? TC('#ffd54f') : lp.sign > 0 ? 'rgba(255,138,101,.18)' : lp.sign < 0 ? 'rgba(79,195,247,.18)' : 'rgba(139,152,168,.2)';
+        ctx.strokeStyle = lp.sign > 0 ? TC('#ff8a65') : lp.sign < 0 ? TC('#4fc3f7') : TC('#8b98a8'); ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         // 环形箭头
         ctx.beginPath(); ctx.arc(cx, cy, r + 5, -Math.PI * 0.2, Math.PI * 1.3); ctx.stroke();
         var ea = Math.PI * 1.3; SV.arrowHead(ctx, cx + (r + 5) * Math.cos(ea), cy + (r + 5) * Math.sin(ea), ea + Math.PI / 2, 7, ctx.strokeStyle);
-        ctx.fillStyle = hiLoop === i ? '#1a1400' : ctx.strokeStyle; ctx.font = 'bold 13px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = hiLoop === i ? TC('#1a1400') : ctx.strokeStyle; ctx.font = 'bold 13px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(lp.label, cx, cy + 0.5);
       });
       // 节点
       cld.nodes.forEach(function (nd, i) {
         var s = nodeScale(i), w = nodeW(nd) * s, hh = NODE_H * s, v = Math.tanh(st.x[i] || 0);
         var isSel = sel && sel.type === 'node' && sel.id === nd.id, isLink = linkFrom === nd.id;
-        var base = [30, 40, 56], pos = [230, 80, 70], neg = [40, 130, 230];
+        var lt = root.Theme && root.Theme.get() === 'light';
+        var base = lt ? [233, 238, 245] : [30, 40, 56], pos = lt ? [255, 150, 130] : [230, 80, 70], neg = lt ? [120, 185, 255] : [40, 130, 230];
         var col = v >= 0 ? pos : neg, k = Math.abs(v);
         var rgb = base.map(function (b, j) { return Math.round(b + (col[j] - b) * k); });
         ctx.fillStyle = 'rgb(' + rgb.join(',') + ')';
-        ctx.strokeStyle = isSel || isLink ? '#ffd54f' : '#5c6f8a'; ctx.lineWidth = isSel || isLink ? 3 : 1.5;
+        ctx.strokeStyle = isSel || isLink ? TC('#ffd54f') : TC('#5c6f8a'); ctx.lineWidth = isSel || isLink ? 3 : 1.5;
         SV.roundRect(ctx, nd.x - w / 2, nd.y - hh / 2, w, hh, hh / 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#eef3f8'; ctx.font = 'bold ' + Math.round(FONT * (0.9 + 0.1 * s)) + 'px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = TC('#eef3f8'); ctx.font = 'bold ' + Math.round(FONT * (0.9 + 0.1 * s)) + 'px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(nd.name || nd.id, nd.x, nd.y + 1);
         if (k > 0.03) {   // 当前信号值
-          ctx.font = '11px ' + SV.FONT; ctx.fillStyle = v >= 0 ? '#ffb3a7' : '#9ad5ff';
+          ctx.font = '11px ' + SV.FONT; ctx.fillStyle = v >= 0 ? TC('#ffb3a7') : TC('#9ad5ff');
           ctx.fillText((st.x[i] >= 0 ? '+' : '') + st.x[i].toFixed(2), nd.x, nd.y + hh / 2 + 10);
         }
       });
       if (!cld.nodes.length) {
-        ctx.fillStyle = '#8b98a8'; ctx.font = '16px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = TC('#8b98a8'); ctx.font = '16px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText('空白回路图：点「加变量」放第一个变量，再用「连线」把它们连成圈', SV.VW / 2, SV.VH / 2);
       }
     }

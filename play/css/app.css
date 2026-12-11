@@ -333,3 +333,11 @@ body.cmax:not(.touchp) #right { display: none; }
 body.cmax:not(.touchp) #main { grid-template-columns: var(--side) minmax(0, 1fr); }
 body.cmax.side-off:not(.touchp) #main { grid-template-columns: minmax(0, 1fr); }
 body.cmax:not(.touchp) #stage-cld, body.cmax:not(.touchp) #stage-sfd { height: calc(100vh - 215px); max-height: none; }
+
+/* 「讲义」模式：整块主区域交给讲义阅读器（reader.js，内容在 shadow root 里，自带样式） */
+#reader { grid-column: 1 / -1; min-height: 0; min-width: 0; height: 100%; box-shadow: var(--shadow); }
+#reader[hidden] { display: none; }
+body.m-read #side, body.m-read #left, body.m-read #right, body.m-read #mob-bar { display: none !important; }
+body.m-read #main { grid-template-columns: minmax(0, 1fr); }
+.pg-link { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font-size: 11.5px; cursor: pointer; vertical-align: 1px; }
+.pg-link:hover { background: var(--c-2a2a1c); }

@@ -13,10 +13,10 @@
 
 ## 怎么打开（不用安装，也不用联网）
 
-- **离线单文件（推荐，网络不好时用这个）**：下载仓库里的 [`offline/system-dynamics-lab.html`](offline/system-dynamics-lab.html) 这**一个文件**（约 500 KB），双击就能用。它把页面、样式、全部程序和案例都装在一个 HTML 里，不需要旁边有任何文件夹，可以用微信 / 邮件 / U 盘直接传给别人。
+- **离线单文件（推荐，网络不好时用这个）**：下载仓库里的 [`offline/system-dynamics-lab.html`](offline/system-dynamics-lab.html) 这**一个文件**（约 700 KB），双击就能用。它把页面、样式、全部程序和案例都装在一个 HTML 里，不需要旁边有任何文件夹，可以用微信 / 邮件 / U 盘直接传给别人。
 
 - **手机**：点在线链接 <https://ShuyaoGao.github.io/system-dynamics-lab/>（竖屏打开）。
-- **电脑**：点在线链接；或在 [Releases](https://github.com/ShuyaoGao/system-dynamics-lab/releases) 下载 `system-dynamics-lab-v1.2.zip`，**解压后**双击 `index.html`；或仓库首页 **Code → Download ZIP**，解压后双击 `play/index.html`。
+- **电脑**：点在线链接；或在 [Releases](https://github.com/ShuyaoGao/system-dynamics-lab/releases) 下载 `system-dynamics-lab-v1.3.zip`，**解压后**双击 `index.html`；或仓库首页 **Code → Download ZIP**，解压后双击 `play/index.html`。
 
 Windows 用自带的 Edge 打开，Mac 用 Safari 打开。**一定要先解压**，不要在压缩包里直接双击。
 
@@ -40,7 +40,19 @@ Windows 用自带的 Edge 打开，Mac 用 Safari 打开。**一定要先解压*
 
 ![手机竖屏（390×844）](docs/img/mobile_390x844.png)
 
-## v1.2 新增：左侧目录与「我的画板」、带图标可拖拽的工具栏、两个大型案例、新界面
+## v1.3 新增：「讲义」模式——整份课程讲义、全部示意图、每道题的参考答案
+
+顶部第四个页签「讲义」（或按 `4`）把《系统动力学与未来预测》课程讲义的 27 页全部放进了建模台，离线单文件版里也有：
+
+- **全文和全部图表**：每页的文字、表格和 24 张示意图（冰山模型、R / B 回路、四种曲线、奶茶店回路图、员工存量流量图、Bass 结构图、两个基模、五步法、未来锥、方法家族地图、2×2 情景矩阵、论文流程、O*NET 三层结构、OAI 动态回路图……）。
+- **小模拟器照常能用**：浴缸、淋浴、Bass 扩散、Brier 分数、T × R 双因子表、木桶短板，都能拖、能点。
+- **每道题都有参考答案**：讲义里的「想一想」「试试看」「课堂练习」「讨论题」后面各有一条绿色的「参考答案」，点开就看；没有出题的页也补了内容，例如用猪周期把五步法走一遍、拿库存模型把十项检验逐项做一遍、审稿人八问各该怎么答、检查清单的填写示例、论文精读四页的读后自测。共 38 条。
+- **和模型互相跳转**：每页顶上列出这一页对应的可运行模型，点一下就在「我来建」里打开；模型的说明区有「讲义第 N 页」按钮，点了跳回讲义。讲义只画了两个基模，另外六个在第 7 页给出了回路图和模型的入口。
+- 讲义内容由 `tools/make_handout.py` 从讲义 HTML 生成到 `play/js/handout.js`；参考答案在 `play/js/answers.js`，可以直接改。讲义里指向外部网站的链接改成了纯文字，页面仍然不联网。
+
+参考答案是讲解用的参考，不是唯一答案；涉及数字的地方都可以在对应模型里自己跑出来核对。
+
+## v1.2：左侧目录与「我的画板」、带图标可拖拽的工具栏、两个大型案例、新界面
 
 - **左侧目录**（左上角 ☰ 收起 / 展开）：像聊天软件的会话列表。最上面是「**我的画板**」，下面是分好类的全部案例：
   - **扩展 · 大型综合案例**：课外的两个大模型（见下）；
@@ -126,6 +138,7 @@ Windows 用自带的 Edge 打开，Mac 用 Safari 打开。**一定要先解压*
 - `play/js/engine.js`：存量流量仿真（欧拉 / RK4，延迟、平滑、查表函数）；`loops.js` 找闭合回路并按负号奇偶判 R / B。
 - `play/js/cld.js`、`sfd.js`、`charts.js`、`stage.js`：回路图、存量流量图、曲线和相图的绘制与交互；`mobile.js` 是手机竖屏布局。
 - `play/js/models.js`：课程模型库，每个模型注明来自哪一讲、哪个演示函数；`play/js/lecture.js`：讲义案例库（图表、案例、八个基模、想一想参考答案）和按页码排的目录。
+- `play/js/handout.js`（讲义全文，生成的）、`play/js/answers.js`（参考答案和页面与模型的对应表）、`play/js/reader.js`（讲义阅读器，内容放在 shadow root 里，样式不外泄）。
 - `play/js/theme.js` + `play/css/theme.css`：深色 / 浅色两套颜色（`node tools/make_theme_css.js` 生成 CSS 变量表）。
 - `offline/system-dynamics-lab.html`：`python -m tools.build` 把 `play/` 里的样式和脚本全部内联生成的单文件版。
 - 全部是普通 `<script>`，不用模块、不用 CDN、不用 fetch，所以 `file://` 双击就能运行。
@@ -135,6 +148,7 @@ Windows 用自带的 Edge 打开，Mac 用 Safari 打开。**一定要先解压*
 - `tests/test_model_parity.py`：用 Node 跑浏览器里的 JS 引擎，和 Python 参考实现逐点比较（153 组参数）。
 - `tests/test_expr_loops.py`：表达式解析器、回路查找、R / B 判定。
 - `tests/test_static_constraints.py`：页面不联网、不用模块、路径都是 ASCII、体积不超标。
+- `tests/test_handout_reader.py`：讲义 28 页和图表齐全，每个「想一想 / 试试看」都有答案，答案里的模型都存在，三个文件都不联网。
 - `tests/test_lecture_library.py`：讲义案例库——每个案例的图、预设、文字齐全，每个预设都能跑出有限的数，每道题都有答案，八个基模齐全，JSON 存取后数值和位置完全一致，单文件版与 `play/` 同步且不引用任何外部资源。
 - 浏览器验收（可选，需本机 Edge + `pip install playwright`）：`python -m tools.browser_check`（电脑 1920×1080、1366×768）和 `python -m tools.mobile_check_sdl`（手机 390×844、414×896、360×780，平板 768×1024，加两个电脑尺寸）。
 
@@ -174,7 +188,7 @@ docs/img/             截图
 ## 测试情况与已知限制
 
 - Microsoft Edge（Windows）：电脑两种窗口大小、手机三种尺寸和平板一种尺寸都跑过场景检查，没有 JS 报错、没有横向溢出。
-- v1.1、v1.2 新增的部分（案例库、主题、敏感性、单文件版、左侧目录、画板、拖拽建元素、大型案例）在 Linux 的无头 Chromium 里跑过页面自检（1920×1080、1366×768 浅色、390×844 手机），`file://` 直接打开；没有在 Windows / Mac 的真实浏览器上逐项点过。
+- v1.1、v1.2 新增的部分（案例库、主题、敏感性、单文件版、左侧目录、画板、拖拽建元素、大型案例、讲义模式）在 Linux 的无头 Chromium 里跑过页面自检（1920×1080、1366×768 浅色、390×844 手机），`file://` 直接打开；没有在 Windows / Mac 的真实浏览器上逐项点过。
 - Chrome 与 Edge 内核相同，但没有单独测；Firefox 未测；**Safari / iPhone 需要在真实设备上确认**。
 
 ## 许可证与引用

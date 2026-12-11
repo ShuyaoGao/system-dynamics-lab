@@ -182,7 +182,7 @@ class SingleFile(unittest.TestCase):
         self.assertNotRegex(html, r'<script[^>]+src=|<link[^>]+href=|url\(http|@import')
         self.assertNotRegex(html, r"https?://(?!www\.w3\.org)")
         self.assertEqual(len(re.findall(r"</script>", html)), 1 + len(re.findall(r"<script src=", (build.PLAY / "index.html").read_text(encoding="utf-8"))))
-        for must in ("SDModels", "lec_pig", "arc_underinvest", "data-theme=light", "sd-lab-model", "big_master", "big_grad", "side-list"):
+        for must in ("SDModels", "lec_pig", "arc_underinvest", "data-theme=light", "sd-lab-model", "big_master", "big_grad", "side-list", "HANDOUT_QA", "冰山模型"):
             self.assertIn(must, html)
 
 

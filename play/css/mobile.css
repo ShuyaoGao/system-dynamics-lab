@@ -143,3 +143,7 @@ body.touchp #side, body.touchp #btn-side, body.touchp #drag-ghost { display: non
 body.touchp .tool { height: auto; }
 body.touchp .tsep { display: none; }
 body.touchp #main { padding: 6px 8px calc(64px + env(safe-area-inset-bottom)); }
+body.touchp.m-read { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+body.touchp.m-read #main { flex: 1; min-height: 0; display: block; padding: 4px 6px; overflow: hidden; }
+body.touchp.m-read #foot { display: none; }
+body.touchp .tab { padding-left: 9px; padding-right: 9px; }

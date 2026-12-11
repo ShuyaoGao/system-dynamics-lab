@@ -710,7 +710,7 @@
       return;
     }
     if (S.mode === 'practice') { renderTasks(); return; }
-    box.innerHTML = '<p><b>' + esc(m.name) + '</b>' + (m.chapter ? '　<span class="src">第 ' + m.chapter + ' 讲 · ' + esc(m.source) + '</span>' : m.kind ? '　<span class="src">' + esc(m.source) + ' · ' + (KIND[m.kind] || '') + '</span>' : '') + '</p>' +
+    box.innerHTML = '<p><b>' + esc(m.name) + '</b>' + (m.chapter ? '　<span class="src">第 ' + m.chapter + ' 讲 · ' + esc(m.source) + '</span>' : m.kind ? '　<span class="src">' + esc(m.source) + ' · ' + (KIND[m.kind] || '') + '</span>' : '') + pageLink(m) + '</p>' +
       (m.about ? '<p>' + esc(m.about) + '</p>' : '<p class="desc">自建模型：存量流量图里每个元素一个方程，参数自动变成滑块；回路图里画圈、推一下看它怎么转。</p>') +
       (m.exercise ? '<p class="desc"><b>推荐练习：</b>' + esc(m.exercise) + '</p>' : '') + qaHtml(m);
   }
@@ -815,12 +815,35 @@
     $('#t-reset').addEventListener('click', function () { S.tasks = {}; lsSet(LS_TASKS, '{}'); renderTasks(); });
   }
 
+  /* ------------------------------------------------------------------ 讲义（reader.js） */
+  var PAGE_OF = {};                                         // 模型 → 讲义页码（讲义案例自带 page；课程模型按 answers.js 的对应表）
+  (function () {
+    var qm = (window.HANDOUT_QA || {}).models || {};
+    Object.keys(qm).forEach(function (pg) { qm[pg].forEach(function (id) { if (PAGE_OF[id] == null) PAGE_OF[id] = +pg; }); });
+    SDModels.all.forEach(function (x) { if (x.page) PAGE_OF[x.id] = x.page; });
+  })();
+  function readerMount() {
+    if (Reader.mounted()) return;
+    var by = {}; SDModels.all.forEach(function (x) { by[x.id] = x; });
+    Reader.mount($('#reader'), {
+      openModel: function (id) { setMode('build'); loadBuiltin(id); toast('已打开：' + (by[id] ? by[id].name : id)); },
+      modelName: function (id) { return by[id] ? by[id].name : ''; },
+      modelAnswer: function (id) { return by[id] ? (by[id].a || []) : []; }
+    });
+    Reader.setTheme(Theme.get());
+  }
+  function openReader(page) { setMode('read'); if (page != null) Reader.show(page); }
+  function pageLink(m) { var pg = PAGE_OF[m.builtin || m.id]; return pg ? '<button class="pg-link" data-page="' + pg + '" title="在「讲义」里翻到这一页">📖 讲义第 ' + pg + ' 页</button>' : ''; }
+  document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('.pg-link'); if (b) openReader(+b.dataset.page); });
+
   /* ------------------------------------------------------------------ 模式 */
   function setMode(mode) {
     if (S.mode === 'watch' && mode !== 'watch') { clearTimeout(S.watch.timer); clearTimeout(S.watch.timer2); caption(''); }
     S.mode = mode;
     $$('.tab').forEach(function (b) { b.classList.toggle('on', b.dataset.mode === mode); });
     document.body.classList.toggle('m-watch', mode === 'watch'); document.body.classList.toggle('m-build', mode === 'build'); document.body.classList.toggle('m-practice', mode === 'practice');
+    document.body.classList.toggle('m-read', mode === 'read'); $('#reader').hidden = mode !== 'read';
+    if (mode === 'read') { readerMount(); hint(''); if (TOUCH.touchp) sheets.close(); return; }
     if (mode === 'watch') { S.watch.phase = 0; S.watch.playing = true; watchStep(); }
     else {
       if (!S.restored) { S.restored = true; var cur = lsGet(LS_CUR); if (cur && !QS.has('selftest')) { try { var m = JSON.parse(cur); if (m && m.elements && !m.builtin) { loadModel(m); toast('已恢复上次自动保存的模型'); } } catch (e) { /* 忽略坏数据 */ } } }
@@ -937,7 +960,7 @@
   $('#ck-big').addEventListener('change', function () { document.body.classList.toggle('big', this.checked); setTimeout(function () { cld.render(); sfd.render(); renderChart(); }, 50); });
   function redrawAll() { cld.render(); sfd.render(); renderChart(); if (S.panel === 'phase' || S.panel === 'sens') renderPanel(); }
   function syncTheme() { var l = Theme.get() === 'light'; $('#btn-theme').textContent = l ? '🌙' : '☀'; $('#btn-theme').title = l ? '切换到深色背景（T）' : '切换到浅色背景（T）'; $('#menu-theme').textContent = l ? '换成深色背景' : '换成浅色背景'; }
-  Theme.onChange(function () { syncTheme(); redrawAll(); });
+  Theme.onChange(function () { syncTheme(); redrawAll(); Reader.setTheme(Theme.get()); });
   $('#btn-theme').addEventListener('click', function () { Theme.toggle(); });
   $('#menu-theme').addEventListener('click', function () { Theme.toggle(); });
   syncTheme();
@@ -961,7 +984,8 @@
       return;
     }
     if (!$('#lib').hidden) { if (ev.key === 'Escape') openLib(false); return; }
-    if (ev.key === '1') setMode('watch'); else if (ev.key === '2') setMode('build'); else if (ev.key === '3') setMode('practice');
+    if (ev.key === '1') setMode('watch'); else if (ev.key === '2') setMode('build'); else if (ev.key === '3') setMode('practice'); else if (ev.key === '4') setMode('read');
+    if (S.mode === 'read') { if (ev.key === 'ArrowRight') Reader.show(Reader.page() + 1); else if (ev.key === 'ArrowLeft') Reader.show(Reader.page() - 1); if (ev.key !== 'h' && ev.key !== 'H' && ev.key !== 't' && ev.key !== 'T' && ev.key !== 'Escape') return; }
     else if (ev.key === ' ' && S.mode === 'watch') { ev.preventDefault(); $('#w-play') && $('#w-play').click(); }
     else if (ev.key === 'b' || ev.key === 'B') { $('#ck-big').checked = !$('#ck-big').checked; $('#ck-big').dispatchEvent(new Event('change')); }
     else if (ev.key === 'h' || ev.key === 'H' || ev.key === '?') toggleHelp();
@@ -1018,7 +1042,7 @@
   if (!QS.has('nohelp') && !QS.has('selftest') && !lsGet(LS_HELP)) toggleHelp(true);
 
   window.__sdl = { S: S, cld: cld, sfd: sfd, setMode: setMode, setView: setView, setPanel: setPanel, loadBuiltin: loadBuiltin, loadModel: loadModel, runModel: runModel, doPush: doPush,
-                   applyPreset: applyPreset, saveB: saveB, mdTable: mdTable, modelFile: modelFile, boards: function () { return BOARDS; }, newBoard: newBoard, boardOpen: boardOpen, boardRename: boardRename, boardDelete: boardDelete, renderSide: renderSide, dropCreate: dropCreate, setMax: setMax, setSpeed: setSpeed, catOf: catOf, CATS: CATS, normalizeModel: normalizeModel, openText: openText, histGo: histGo, histPush: histPush, openLib: openLib, sensSweep: sensSweep, sensMC: sensMC, deriveCld: deriveCld, TASKS: TASKS, checkTasks: checkTasks, TOUCH: function () { return TOUCH; }, watchStep: watchStep, sheets: sheets };
+                   applyPreset: applyPreset, saveB: saveB, mdTable: mdTable, modelFile: modelFile, boards: function () { return BOARDS; }, newBoard: newBoard, boardOpen: boardOpen, boardRename: boardRename, boardDelete: boardDelete, renderSide: renderSide, dropCreate: dropCreate, setMax: setMax, openReader: openReader, setSpeed: setSpeed, catOf: catOf, CATS: CATS, normalizeModel: normalizeModel, openText: openText, histGo: histGo, histPush: histPush, openLib: openLib, sensSweep: sensSweep, sensMC: sensMC, deriveCld: deriveCld, TASKS: TASKS, checkTasks: checkTasks, TOUCH: function () { return TOUCH; }, watchStep: watchStep, sheets: sheets };
 
   /* ------------------------------------------------------------------ 截图场景 / 自检 */
   var shot = QS.get('shot');
@@ -1127,6 +1151,26 @@
       setSpeed(0.5); if (S.speed !== 0.5) throw new Error('speed'); setSpeed(1);
       ['big_master', 'big_grad'].forEach(function (id) { var bm = loadBuiltin(id); if (!S.run || bm.elements.length < 40 || !(bm.cld.notes || []).length) throw new Error('big case broken: ' + id); setView('cld'); if (cld.loops().length < 5) throw new Error('too few loops in ' + id); setView('sfd'); });
       log.push('sidebar ' + nside + ', boards, drag-create, big cases ok');
+      // 讲义：28 页都在，图都画出来了，每道题都有答案，每个「打开模型」按钮都指向存在的模型
+      openReader(0); var au = Reader.audit(), nfig = 0, nans = 0, nopen = 0;
+      if (au.pages.length !== 28) throw new Error('reader pages: ' + au.pages.length);
+      if (au.misses.length) throw new Error('reader: answers without a place: ' + au.misses.join('; '));
+      au.pages.forEach(function (pg) {
+        nfig += pg.svg; nans += pg.ans; nopen += pg.open.length;
+        if (pg.emptySvg) throw new Error('reader: empty figure on page ' + pg.i);
+        if (pg.emptyAns) throw new Error('reader: empty answer on page ' + pg.i);
+        if (pg.i > 0 && pg.ans < pg.think + pg.tries) throw new Error('reader: unanswered question on page ' + pg.i);
+        pg.open.forEach(function (id) { if (!SDModels.get(id)) throw new Error('reader: no such model ' + id); });
+      });
+      if (nfig < 24 || nans < 30) throw new Error('reader: figures ' + nfig + ', answers ' + nans);
+      for (var ri = 0; ri < Reader.count(); ri++) Reader.show(ri);
+      var rr = Reader.root(), slope = rr.querySelector('#tub-slope'); slope.value = '-0.2'; slope.dispatchEvent(new Event('input'));
+      if (rr.querySelector('#tub-txt').textContent.indexOf('最高点') < 0) throw new Error('reader: bathtub simulator is not live');
+      rr.querySelector('#mx button').click(); if (!rr.querySelector('#mx-txt').textContent) throw new Error('reader: matrix is not live');
+      rr.querySelector('[data-open="lec_pig"]').click(); if (S.mode !== 'build' || S.model.builtin !== 'lec_pig') throw new Error('reader: open model failed');
+      var pl = $('#explain .pg-link'); if (!pl) throw new Error('no handout link in the explain box'); pl.click(); if (S.mode !== 'read' || Reader.page() !== 4) throw new Error('page link failed');
+      setMode('build');
+      log.push('reader 28 pages, ' + nfig + ' figures, ' + nans + ' answers, ' + nopen + ' model links');
       loadBuiltin('lv'); setPanel('phase'); renderPanel();
       setMode('practice'); checkTasks(); log.push('tasks ' + Object.keys(S.tasks).length);
       document.body.classList.add('big'); renderChart();

@@ -27,6 +27,7 @@
     <button class="tab on" role="tab" data-mode="watch" data-tip="自动演示：逐个内置模型，先在回路图上转圈，再跑存量流量图的曲线，配一句解说"><span class="full">观看</span><span class="short">观看</span></button>
     <button class="tab" role="tab" data-mode="build" data-tip="自己建模：画回路图、加存量流量、写方程、拖滑块看曲线"><span class="full">我来建</span><span class="short">我建</span></button>
     <button class="tab" role="tab" data-mode="practice" data-tip="任务清单：画一个 R 回路、加延迟让它振荡、把 SIR 的 β 调到 R₀ < 1……做完自动打勾"><span class="full">练习</span><span class="short">练习</span></button>
+    <button class="tab" role="tab" data-mode="read" data-tip="课程讲义全文：27 页的文字、示意图、小模拟器，每道题带参考答案，每页能直接打开对应的模型"><span class="full">讲义</span><span class="short">讲义</span></button>
   </nav>
   <div class="spacer"></div>
   <label class="switch" data-tip="回路图上信号转圈、自动演示、曲线扫过的速度">动画 <select id="sel-speed"><option value="0.5">慢</option><option value="1">中</option><option value="2">快</option></select></label>
@@ -48,6 +49,7 @@
 </header>
 
 <main id="main">
+  <div id="reader" hidden></div>
   <aside id="side" aria-label="案例目录与我的画板">
     <div class="side-head">
       <button id="side-new" class="btn go" type="button"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> 新建画板</button>
@@ -106,6 +108,7 @@
       <div class="hc"><div class="demo demo-build"><i class="box"></i><i class="pipe"></i><i class="valve"></i><i class="cloud"></i></div>
         <h3>③ 自己建</h3><p>「新建空白」后：加存量（方框）、加流量（阀门，云 = 系统外）、加辅助变量、参数和查表，每个元素写一个方程；回路图里加变量、拖连线、点连线切 + / −。<b>下载 .json</b> 存下整个模型，换一台电脑「打开 .json」（或把文件拖进窗口）就能完整复现；还能导出 PNG、方程表和数据 .csv。</p></div>
     </div>
+    <p class="help-foot"><b>讲义</b>（顶部第四个页签，或按 <kbd>4</kbd>）：课程讲义全文都在里面，示意图和小模拟器照常能用；每道「想一想」「试试看」「课堂练习」后面有一条绿色的「参考答案」，点开就看；每页顶上的按钮直接打开这一页对应的模型。在模型的说明区点「讲义第 N 页」可以跳回去。</p>
     <p class="help-foot"><b>左侧目录</b>（左上角 ☰）：最上面是「我的画板」，点「新建画板」或者动手改任何一个案例，就会多出一块自己的画板，自动保存在这个浏览器里；下面是分好类的全部案例。<b>工具栏</b>里的存量、流量、变量等可以直接拖到画布上；「放大画布」适合看大型案例。右上角「动画」调转圈和扫线的速度。</p>
     <p class="help-foot"><b>📚 案例库</b>（右上角，或按 <kbd>L</kbd>）按讲义页码收着全部案例：讲义里的图和模拟器、课上讲到的案例、八个系统基模、每道「想一想」的参考答案模型。右栏「<b>敏感性</b>」页做单参数扫描和蒙特卡洛。右上角 ☀ / 🌙 切换深色、浅色背景。</p>
     <div class="keys-list help-kbd">
@@ -158,6 +161,9 @@
 <script src="js/loops.js"></script>
 <script src="js/models.js"></script>
 <script src="js/lecture.js"></script>
+<script src="js/handout.js"></script>
+<script src="js/answers.js"></script>
+<script src="js/reader.js"></script>
 <script src="js/charts.js"></script>
 <script src="js/stage.js"></script>
 <script src="js/cld.js"></script>

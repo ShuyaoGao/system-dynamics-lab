@@ -333,6 +333,24 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6
 .tsep { width: 1px; height: 20px; background: var(--line2); margin: 0 6px; }
 #stage-wrap { position: relative; height: clamp(360px, 58vh, 760px); border-top: 1px solid var(--line); }
 #stage-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.loop-chips { position: absolute; left: 12px; top: 12px; z-index: 3; max-width: min(620px, 48%); padding: 7px 9px; border-radius: 12px; background: rgba(8, 12, 24, .78); border: 1px solid var(--line2); backdrop-filter: blur(8px); box-shadow: var(--shadow); font-size: 13px; line-height: 1.5; }
+.loop-chips[hidden] { display: none; }
+:root[data-theme=light] .loop-chips { background: rgba(255, 255, 255, .92); }
+.loop-chips .lc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.loop-chips .lc-t { color: var(--muted); margin-right: 2px; }
+.loop-chips button { font: inherit; font-weight: 700; min-width: 40px; padding: 3px 10px; border-radius: 99px; border: 1.5px solid currentColor; background: transparent; color: var(--muted); cursor: pointer; }
+.loop-chips button.r { color: #ff9a7b; }
+.loop-chips button.b { color: #62b8ff; }
+:root[data-theme=light] .loop-chips button.r { color: #d9482b; }
+:root[data-theme=light] .loop-chips button.b { color: #1668c7; }
+.loop-chips button:hover { background: rgba(128, 148, 230, .14); }
+.loop-chips button.on { background: #22d3ee; border-color: #22d3ee; color: #0b0f1c; }
+:root[data-theme=light] .loop-chips button.on { background: #e08a00; border-color: #e08a00; color: #fff; }
+.loop-cap { position: absolute; left: 12px; bottom: 12px; z-index: 3; max-width: calc(100% - 24px); padding: 7px 12px; border-radius: 10px; background: rgba(8, 12, 24, .78); border: 1px solid var(--line2); backdrop-filter: blur(8px); font-size: 14px; line-height: 1.5; color: var(--text); pointer-events: none; }
+.loop-cap[hidden] { display: none; }
+:root[data-theme=light] .loop-cap { background: rgba(255, 255, 255, .92); }
+.loop-cap b.r { color: #ff9a7b; } .loop-cap b.b { color: #62b8ff; }
+:root[data-theme=light] .loop-cap b.r { color: #d9482b; } :root[data-theme=light] .loop-cap b.b { color: #1668c7; }
 #stage-hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); padding: 6px 14px; border-radius: 99px; background: var(--card3); border: 1px solid var(--line2); font-size: 12.5px; box-shadow: var(--shadow); white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis; }
 #tour-cap { position: absolute; left: 16px; right: 16px; bottom: 14px; padding: 12px 16px; border-radius: 12px; background: rgba(8, 12, 24, .82); border: 1px solid var(--line2); backdrop-filter: blur(10px); font-size: 14px; line-height: 1.6; box-shadow: var(--shadow); }
 :root[data-theme=light] #tour-cap { background: rgba(255, 255, 255, .9); }
@@ -4048,6 +4066,92 @@ window.CREDITS = {
       });
       return best;
     }
+    /* 回路标记（R1 / B1 …）的位置：先放在回路各变量的中心，再互相推开、躲开变量框，免得几个标记叠在一起。
+       变量位置和回路都没变时直接用上次的结果。 */
+    var badgeXY = [], badgeKey = '';
+    function badgeShown(loops, i) { return !(loops.length > 10 && hiLoop !== i) && !(self.quiz && hiLoop !== i); }
+    function layoutBadges(loops) {
+      var key = cld.nodes.map(function (n) { return n.id + ':' + n.x + ',' + n.y; }).join('|') + '#' + cld.edges.map(function (e) { return e.from + '>' + e.to + ':' + (e.bend == null ? '' : e.bend); }).join(';') + '#' + loops.map(function (l) { return l.nodes.join('>'); }).join(';');
+      if (key === badgeKey && badgeXY.length === loops.length) return badgeXY;
+      badgeKey = key;
+      var pts = loops.map(function (lp) {
+        var cx = 0, cy = 0, n = 0;
+        lp.nodes.forEach(function (id) { var nd = nodeById(id); if (nd) { cx += nd.x; cy += nd.y; n++; } });
+        if (!n) return null;
+        if (n < 2) { cx = cx; cy = cy - NODE_H - 30; } else { cx /= n; cy /= n; }
+        return { x: cx, y: cy, ox: cx, oy: cy };
+      });
+      var GAP = 50, PAD = 24, samples = [];
+      cld.edges.forEach(function (ed) { var g = edgeGeom(ed); if (!g) return; for (var t = 0.1; t < 0.95; t += 0.1) samples.push(bez(g, t)); });
+      for (var it = 0; it < 80; it++) {
+        for (var i = 0; i < pts.length; i++) for (var j = i + 1; j < pts.length; j++) {
+          var a = pts[i], b = pts[j]; if (!a || !b) continue;
+          var dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+          if (d >= GAP) continue;
+          if (d < 0.01) { var ang = (j - i) * 2.4; dx = Math.cos(ang); dy = Math.sin(ang); d = 1; } else { dx /= d; dy /= d; }
+          var push = (GAP - Math.min(d, GAP)) / 2;
+          a.x -= dx * push; a.y -= dy * push; b.x += dx * push; b.y += dy * push;
+        }
+        pts.forEach(function (q) {
+          if (!q) return;
+          cld.nodes.forEach(function (nd) {
+            var hw = nodeW(nd) / 2 + PAD, hh = NODE_H / 2 + PAD, ex = q.x - nd.x, ey = q.y - nd.y;
+            if (Math.abs(ex) >= hw || Math.abs(ey) >= hh) return;
+            var px = hw - Math.abs(ex), py = hh - Math.abs(ey);
+            if (py <= px) q.y = nd.y + (ey >= 0 ? hh : -hh); else q.x = nd.x + (ex >= 0 ? hw : -hw);
+          });
+          samples.forEach(function (sp) {   // 也别压在连线上
+            var ex = q.x - sp.x, ey = q.y - sp.y, d = Math.hypot(ex, ey);
+            if (d >= 26) return; if (d < 0.01) { ex = 0; ey = -1; d = 1; }
+            var k = (26 - d) * 0.5; q.x += ex / d * k; q.y += ey / d * k;
+          });
+          q.x += (q.ox - q.x) * 0.02; q.y += (q.oy - q.y) * 0.02;
+        });
+      }
+      badgeXY = pts;
+      return pts;
+    }
+    function hitBadge(p) {
+      if (self.quiz) return null;
+      var loops = self.loops(), pts = layoutBadges(loops), best = null, bd = 24;
+      pts.forEach(function (q, i) { if (!q || !badgeShown(loops, i)) return; var d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; best = i; } });
+      return best;
+    }
+    function pickLoop(i) { hiLoop = i == null ? null : i; view.render(); if (h.onHighlight) h.onHighlight(hiLoop); }
+
+    /* 画布左上角的回路按钮条：「全部 / R1 / B1 …」，点一个只看这一条回路 */
+    var chips = document.createElement('div'), chipsSig = null;
+    var lcap = document.createElement('div');
+    chips.className = 'loop-chips'; chips.hidden = true; lcap.className = 'loop-cap'; lcap.hidden = true;
+    if (canvas.parentNode) { canvas.parentNode.appendChild(chips); canvas.parentNode.appendChild(lcap); }
+    function escH(t) { return String(t).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
+    function renderChips(loops) {
+      var tc = document.getElementById('tour-cap'), touring = !!(tc && !tc.hidden);
+      var vis = canvas.style.display !== 'none' && !self.quiz && loops.length > 0;
+      var sig = vis + '|' + touring + '|' + hiLoop + '|' + loops.map(function (l) { return l.label + ':' + l.nodes.join('>'); }).join(';') + '|' + cld.nodes.map(function (n) { return n.name; }).join(',');
+      if (sig === chipsSig) return;
+      chipsSig = sig; chips.hidden = !vis;
+      if (!vis) { chips.innerHTML = ''; lcap.hidden = true; return; }
+      var nm = function (id) { var n = nodeById(id); return n ? (n.name || n.id) : id; };
+      var path = function (lp) { return lp.nodes.map(nm).concat([nm(lp.nodes[0])]).join(' → '); };
+      var kind = function (lp) { return lp.sign > 0 ? '增强回路' : lp.sign < 0 ? '调节回路' : '回路'; };
+      var hcur = hiLoop != null ? loops[hiLoop] : null;
+      chips.innerHTML = '<div class="lc-row"><span class="lc-t">回路</span>' +
+        '<button type="button" data-i="" class="lc-all' + (hiLoop == null ? ' on' : '') + '" title="显示全部回路">全部</button>' +
+        loops.map(function (lp, i) {
+          return '<button type="button" data-i="' + i + '" class="' + (lp.sign > 0 ? 'r' : lp.sign < 0 ? 'b' : 'q') + (hiLoop === i ? ' on' : '') + '" title="' + escH(kind(lp) + '：' + path(lp)) + '">' + escH(lp.label) + '</button>';
+        }).join('') + '</div>';
+      // 选中回路的路径写在画布左下角，不挡上面的图；导览字幕出现时让给字幕
+      lcap.hidden = !hcur || touring;
+      lcap.innerHTML = hcur ? '<b class="' + (hcur.sign > 0 ? 'r' : hcur.sign < 0 ? 'b' : 'q') + '">' + escH(hcur.label + ' ' + kind(hcur)) + '</b>（负号 ' + hcur.minus + ' 个' + (hcur.delays ? '，延迟 ' + hcur.delays + ' 处' : '') + '）：' + escH(path(hcur)) : '';
+    }
+    chips.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button[data-i]') : null; if (!b) return;
+      var i = b.getAttribute('data-i') === '' ? null : +b.getAttribute('data-i');
+      pickLoop(i === hiLoop ? null : i);
+    });
+    ['pointerdown', 'mousedown', 'touchstart', 'wheel'].forEach(function (ev) { chips.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true }); });
+
     function invalidate() { loopsCache = null; hiLoop = null; }
     function changed() { invalidate(); if (h.onChange) h.onChange(); }
     function select(s) { sel = s; if (h.onSelect) h.onSelect(sel); }
@@ -4057,30 +4161,34 @@ window.CREDITS = {
       return loopsCache;
     };
     self.highlight = function (i) { hiLoop = i == null ? null : i; view.render(); };
+    self.syncChips = function () { renderChips(self.loops()); };   // 切换视图后调用：回路图藏起来时按钮条也藏
     self.highlighted = function () { return hiLoop; };
 
     /* ------------------------------------------------------------ 绘制 */
     function draw(ctx) {
       var loops = self.loops(), c = P();
-      var hiEdges = {};
-      if (hiLoop != null && loops[hiLoop]) loops[hiLoop].edges.forEach(function (ei) { hiEdges[ei] = 1; });
+      var hiEdges = {}, hiNodes = {}, dim = hiLoop != null && !!loops[hiLoop] && !self.quiz, DIM = 0.16;
+      if (hiLoop != null && loops[hiLoop]) { loops[hiLoop].edges.forEach(function (ei) { hiEdges[ei] = 1; }); loops[hiLoop].nodes.forEach(function (id) { hiNodes[id] = 1; }); }
+      var bxy = layoutBadges(loops);
+      renderChips(loops);
       ctx.lineCap = 'round';
       // 便签：写在图上的一句话（谚语、提示），不参与回路计算
       (cld.notes || []).forEach(function (nt) {
+        ctx.globalAlpha = dim ? 0.3 : 1;
         ctx.font = 'italic 600 13px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         var w = ctx.measureText(nt.text).width + 18;
         ctx.fillStyle = c.noteBg; ctx.strokeStyle = c.noteS; ctx.lineWidth = 1;
         ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(nt.x - w / 2, nt.y - 12, w, 24, 12); else ctx.rect(nt.x - w / 2, nt.y - 12, w, 24); ctx.fill(); ctx.stroke();
         ctx.fillStyle = c.noteT; ctx.fillText(nt.text, nt.x, nt.y + 1);
+        ctx.globalAlpha = 1;
       });
       // 回路标签（画在最下面，不挡连线和变量）
       loops.forEach(function (lp, i) {
-        if (loops.length > 10 && hiLoop !== i) return;          // 回路太多时只标出选中的那一个，免得徽标挤成一团
-        if (self.quiz && hiLoop !== i) return;                  // 判断练习：只画正在问的那一条，而且不告诉你是 R 还是 B
+        if (!badgeShown(loops, i)) return;    // 回路太多时只标选中的那个；判断练习只画正在问的那一条，而且不告诉你是 R 还是 B
         var qz = !!self.quiz;
-        var cx = 0, cy = 0, n = 0;
-        lp.nodes.forEach(function (id) { var nd = nodeById(id); if (nd) { cx += nd.x; cy += nd.y; n++; } });
-        if (n < 2) { var nd0 = nodeById(lp.nodes[0]); if (!nd0) return; cx = nd0.x; cy = nd0.y - NODE_H - 30; n = 1; } else { cx /= n; cy /= n; }
+        var q0 = bxy[i]; if (!q0) return;
+        var cx = q0.x, cy = q0.y;
+        ctx.globalAlpha = dim && hiLoop !== i ? 0.22 : 1;
         var r = hiLoop === i ? 19 : 15, col = qz ? c.hi : lp.sign > 0 ? c.rS : lp.sign < 0 ? c.bS : c.unk;
         ctx.fillStyle = hiLoop === i ? c.hi : lp.sign > 0 ? c.rFill : lp.sign < 0 ? c.bFill : 'rgba(139,152,168,.2)';
         ctx.strokeStyle = col; ctx.lineWidth = 1.6;
@@ -4089,16 +4197,20 @@ window.CREDITS = {
         var ea = Math.PI * 1.3; SV.arrowHead(ctx, cx + (r + 5) * Math.cos(ea), cy + (r + 5) * Math.sin(ea), ea + Math.PI / 2, 7, col);
         ctx.fillStyle = hiLoop === i ? c.onHi : col; ctx.font = 'bold 13px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(qz ? '?' : lp.label, cx, cy + 0.5);
+        ctx.globalAlpha = 1;
       });
       // 边
       cld.edges.forEach(function (ed, ei) {
         var g = edgeGeom(ed); if (!g) return;
-        var hi = hiEdges[ei], isSel = sel && sel.type === 'edge' && sel.index === ei;
+        var hi = hiEdges[ei], isSel = sel && sel.type === 'edge' && sel.index === ei, ea = dim && !hi ? DIM : 1;
         var base = ed.sign < 0 ? c.neg : ed.sign > 0 ? c.pos : c.unk, col = hi ? c.hi : isSel ? c.sel : base;
-        ctx.strokeStyle = col; ctx.lineWidth = hi || isSel ? 3.6 : 2.3;
+        ctx.globalAlpha = ea;
+        ctx.strokeStyle = col; ctx.lineWidth = hi && dim ? 4.6 : hi || isSel ? 3.6 : 2.3;
         ctx.setLineDash(ed.sign ? [] : [4, 4]);
         var tn = bezTan(g, 1), ang = Math.atan2(tn.y, tn.x), tip = { x: g.p1.x - 7 * Math.cos(ang), y: g.p1.y - 7 * Math.sin(ang) };
+        if (hi && dim) { ctx.shadowColor = c.hi; ctx.shadowBlur = 14; }
         ctx.beginPath(); ctx.moveTo(g.p0.x, g.p0.y); ctx.quadraticCurveTo(g.c.x, g.c.y, tip.x, tip.y); ctx.stroke(); ctx.setLineDash([]);
+        ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
         SV.arrowHead(ctx, g.p1.x, g.p1.y, ang, 13, col);
         // 符号：一个小圆牌
         var q = bez(g, 0.8), t2 = bezTan(g, 0.8), tl = Math.hypot(t2.x, t2.y) || 1, nx = -t2.y / tl, ny = t2.x / tl;
@@ -4119,17 +4231,18 @@ window.CREDITS = {
         // 信号点
         st.dots[ei].forEach(function (d) {
           var pt = bez(g, d.pos), rr = 5 + 3 * Math.min(1, d.amp), dc = d.sign < 0 ? c.dotN : c.dotP;
-          ctx.globalAlpha = 0.22; ctx.fillStyle = dc; ctx.beginPath(); ctx.arc(pt.x, pt.y, rr + 5, 0, Math.PI * 2); ctx.fill();
-          ctx.globalAlpha = Math.min(1, 0.45 + d.amp); ctx.beginPath(); ctx.arc(pt.x, pt.y, rr, 0, Math.PI * 2); ctx.fill();
-          ctx.globalAlpha = 1;
+          ctx.globalAlpha = 0.22 * ea; ctx.fillStyle = dc; ctx.beginPath(); ctx.arc(pt.x, pt.y, rr + 5, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = Math.min(1, 0.45 + d.amp) * ea; ctx.beginPath(); ctx.arc(pt.x, pt.y, rr, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = ea;
         });
+        ctx.globalAlpha = 1;
       });
       // 弧度把手（选择工具下显示；选中的线更醒目）
       if (tool === 'select' && !self.quiz) {
         cld.edges.forEach(function (ed, ei) {
           var g = edgeGeom(ed); if (!g || g.self) return;
           var q = bez(g, 0.5), on = (sel && sel.type === 'edge' && sel.index === ei) || dragEdge === ei;
-          ctx.globalAlpha = on ? 1 : 0.55;
+          ctx.globalAlpha = on ? 1 : dim && !hiEdges[ei] ? 0.12 : 0.55;
           ctx.fillStyle = on ? c.hi : c.bg; ctx.strokeStyle = on ? c.sel : (ed.sign < 0 ? c.neg : ed.sign > 0 ? c.pos : c.unk);
           ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(q.x, q.y, on ? 6.5 : 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           ctx.globalAlpha = 1;
@@ -4141,19 +4254,21 @@ window.CREDITS = {
       cld.nodes.forEach(function (nd, i) {
         var s = nodeScale(i), w = nodeW(nd) * s, hh = NODE_H * s, v = Math.tanh(st.x[i] || 0);
         var isSel = sel && sel.type === 'node' && sel.id === nd.id, isLink = linkFrom === nd.id;
-        var col = v >= 0 ? c.np : c.nn, k = Math.abs(v);
+        var col = v >= 0 ? c.np : c.nn, k = Math.abs(v), inLoop = dim && hiNodes[nd.id];
+        ctx.globalAlpha = dim && !inLoop ? 0.25 : 1;
         var rgb = c.node.map(function (b, j) { return Math.round(b + (col[j] - b) * k); });
         ctx.shadowColor = c.shadow; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
         ctx.fillStyle = 'rgb(' + rgb.join(',') + ')';
         SV.roundRect(ctx, nd.x - w / 2, nd.y - hh / 2, w, hh, hh / 2); ctx.fill();
         ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-        ctx.strokeStyle = isSel || isLink ? c.hi : c.nodeS; ctx.lineWidth = isSel || isLink ? 3 : 1.5; ctx.stroke();
+        ctx.strokeStyle = isSel || isLink || inLoop ? c.hi : c.nodeS; ctx.lineWidth = isSel || isLink ? 3 : inLoop ? 2.6 : 1.5; ctx.stroke();
         ctx.fillStyle = c.text; ctx.font = 'bold ' + Math.round(FONT * (0.9 + 0.1 * s)) + 'px ' + SV.FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(nd.name || nd.id, nd.x, nd.y + 1);
         if (k > 0.03) {   // 当前信号值
           ctx.font = '11px ' + SV.FONT; ctx.fillStyle = v >= 0 ? c.vp : c.vn;
           ctx.fillText((st.x[i] >= 0 ? '+' : '') + st.x[i].toFixed(2), nd.x, nd.y + hh / 2 + 10);
         }
+        ctx.globalAlpha = 1;
       });
       // 「加变量」工具的预览影子
       if (tool === 'node' && hover && !hitNode(hover)) {
@@ -4205,7 +4320,9 @@ window.CREDITS = {
         if (linkFrom) { var nd = hitNode(p); if (nd) self.addEdge(linkFrom, nd.id); linkFrom = null; hover = null; view.render(); }
       },
       onTap: function (p) {
-        var nd = hitNode(p), ei = nd ? null : hitEdge(p);
+        var nd = hitNode(p);
+        if (!nd && tool !== 'link') { var bi = hitBadge(p); if (bi != null) { pickLoop(bi === hiLoop ? null : bi); return; } }
+        var ei = nd ? null : hitEdge(p);
         if (tool === 'node') { if (!nd) { self.addNode(null, p.x, p.y); } else select({ type: 'node', id: nd.id }); return; }
         if (tool === 'delete') { if (nd) self.removeNode(nd.id); else if (ei != null) self.removeEdge(ei); return; }
         if (tool === 'link') {
@@ -4772,7 +4889,7 @@ window.CREDITS = {
   function ic(k, size) { var z = size || 15; return '<svg viewBox="0 0 16 16" width="' + z + '" height="' + z + '" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[k] || '') + '</svg>'; }
 
   /* ------------------------------------------------------------------ 编辑器 */
-  var cld = CLD.create($('#stage-cld'), { onChange: function () { onModelEdited(); renderLoops(); renderEditor(); }, onSelect: function () { renderEditor(); }, onPush: function () { S.pushes++; startAnim(); checkTasks(); } });
+  var cld = CLD.create($('#stage-cld'), { onChange: function () { onModelEdited(); renderLoops(); renderEditor(); }, onSelect: function () { renderEditor(); }, onHighlight: function (i) { S.loopHi = i; renderLoops(); }, onPush: function () { S.pushes++; startAnim(); checkTasks(); } });
   var sfd = SFD.create($('#stage-sfd'), { onChange: function () { onModelEdited(true); }, onSelect: function () { renderEditor(); }, onEdit: function (id) { sfd.select(id); renderEditor(); },
                                         onFlowPick: function (stage) { hint(stage === 1 ? '加流量：先点来源存量（点空白处 = 云），再点目标存量' : stage === 2 ? '再点目标存量（点空白处 = 流到云里）' : ''); } });
   cld.gain = 1.2;
@@ -5128,6 +5245,7 @@ window.CREDITS = {
     $$('#view-tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.view === v); });
     $('#stage-cld').style.display = v === 'cld' ? 'block' : 'none';
     $('#stage-sfd').style.display = v === 'sfd' ? 'block' : 'none';
+    if (cld.syncChips) cld.syncChips();
     document.body.classList.toggle('w-cld', v === 'cld'); document.body.classList.toggle('w-sfd', v === 'sfd');
     hint('');
     renderTools(); renderEditor(); renderLoops(); renderDock();
@@ -5135,8 +5253,8 @@ window.CREDITS = {
     if (v === 'cld') cld.render(); else sfd.render();
   }
   var TOOLS = {
-    cld: [['select', '选择', '选中、拖动；拖空白处平移，滚轮缩放'], ['node', '变量', '拖到画布上，或点一下再点画布：放一个变量', 1], ['link', '连线', '从一个变量拖到另一个变量；点连线切换 + / −'], ['delete', '删除', '点要删除的变量或连线']],
-    sfd: [['select', '选择', '选中、拖动；拖空白处平移，滚轮缩放'], ['stock', '存量', '拖到画布上：一个会累积的量（水位、人数、存款）', 1], ['flow', '流量', '拖到画布上放一条流量；或点一下，再依次点来源存量和目标存量', 1],
+    cld: [['select', '选择', '选中、拖动；拖空白处平移，滚轮缩放；拖连线中点的小圆点调弧度；点图上的 R / B 标记（或左上角的回路按钮）只看那一条回路'], ['node', '变量', '拖到画布上，或点一下再点画布：放一个变量', 1], ['link', '连线', '从一个变量拖到另一个变量；点连线切换 + / −'], ['delete', '删除', '点要删除的变量或连线']],
+    sfd: [['select', '选择', '选中、拖动；拖空白处平移，滚轮缩放；拖连线中点的小圆点调弧度；点图上的 R / B 标记（或左上角的回路按钮）只看那一条回路'], ['stock', '存量', '拖到画布上：一个会累积的量（水位、人数、存款）', 1], ['flow', '流量', '拖到画布上放一条流量；或点一下，再依次点来源存量和目标存量', 1],
           ['aux', '辅助变量', '拖到画布上：一个中间算式', 1], ['param', '参数', '拖到画布上：一个常数，自动变成下面的滑块', 1], ['lookup', '查表', '拖到画布上：一条手画的 x–y 曲线，方程里写 表名(x)', 1], ['delete', '删除', '点要删除的元素']]
   };
   function renderTools() {

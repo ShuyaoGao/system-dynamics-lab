@@ -4,16 +4,67 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>系统动力学建模台</title>
-<!-- 仓库根目录的入口：GitHub Pages 和解压后双击本文件（file://）都会跳到 play/index.html。 -->
-<meta http-equiv="refresh" content="0; url=play/index.html">
-<link rel="canonical" href="play/index.html">
+<!-- 仓库根目录的入口：GitHub Pages 和解压后双击本文件（file://）都从这里进。
+     studio/ 是按教学模块拆开的四个单文件版本；play/ 是 v1.0 的完整建模台。 -->
 <style>
-  body { margin: 0; padding: 24px 16px; background: #f3f5f9; color: #1d2430; font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; line-height: 1.7; }
-  a { color: #2f5bea; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 16px 48px; background: #0b0f1c; color: #e6eaf2;
+         font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; line-height: 1.7; }
+  main { max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: #9aa6bf; margin: 0 0 28px; }
+  h2 { font-size: 18px; margin: 32px 0 12px; color: #c9d3e8; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+  a.card { display: block; padding: 18px 18px 16px; border-radius: 14px; text-decoration: none; color: inherit;
+           background: #151b2e; border: 1px solid #263052; transition: border-color .15s, transform .15s; }
+  a.card:hover, a.card:focus { border-color: #5b8cff; transform: translateY(-2px); outline: none; }
+  .tag { font-size: 13px; color: #7fa2ff; letter-spacing: .05em; }
+  .name { font-size: 19px; font-weight: 700; margin: 4px 0 6px; }
+  .desc { font-size: 14px; color: #a9b3c9; margin: 0; }
+  .note { font-size: 13px; color: #7f8aa3; margin-top: 28px; }
+  .note a { color: #8fb0ff; }
 </style>
 </head>
 <body>
-<p>正在打开系统动力学建模台……</p>
-<p>没有自动跳转的话，点这里：<a href="play/index.html">打开系统动力学建模台（play/index.html）</a></p>
+<main>
+  <h1>系统动力学建模台</h1>
+  <p class="sub">画因果回路、搭存量流量图、跑仿真。打开就能用，不用安装，也不用联网。</p>
+
+  <h2>按模块学（v1.1 新版，每个模块一个文件）</h2>
+  <div class="grid">
+    <a class="card" href="studio/sd-1-loops.html">
+      <div class="tag">模块一</div>
+      <div class="name">因果回路</div>
+      <p class="desc">画变量和箭头，点「推一下」看信号沿回路转圈：增强回路越转越大，调节回路回到原位。</p>
+    </a>
+    <a class="card" href="studio/sd-2-stocks.html">
+      <div class="tag">模块二</div>
+      <div class="name">存量与流量</div>
+      <p class="desc">存量像浴缸里的水，流量像水龙头和下水口。进得多出得少就涨，再学怎么给流量写方程。</p>
+    </a>
+    <a class="card" href="studio/sd-3-behavior.html">
+      <div class="tag">模块三</div>
+      <div class="name">从结构到曲线</div>
+      <p class="desc">回路图加存量流量图：R 主导指数增长，B 主导趋向目标，换班是 S 形，加延迟是振荡。</p>
+    </a>
+    <a class="card" href="studio/sd-4-full.html">
+      <div class="tag">模块四</div>
+      <div class="name">综合建模（完整版）</div>
+      <p class="desc">全部工具和案例：八个系统基模、两个大型综合案例、敏感性分析、28 页课程讲义和参考答案。</p>
+    </a>
+  </div>
+
+  <h2>完整建模台（v1.0）</h2>
+  <div class="grid">
+    <a class="card" href="play/index.html">
+      <div class="tag">v1.0</div>
+      <div class="name">观看 · 我来建 · 练习</div>
+      <p class="desc">25 个内置经典模型，自动演示、自由建模和练习任务，支持手机竖屏。</p>
+    </a>
+  </div>
+
+  <p class="note">离线使用：在 <a href="https://github.com/ShuyaoGao/system-dynamics-lab/releases">Releases</a> 下载 zip，解压后双击 index.html。
+  模块文件也可以单独拷走，双击即用。</p>
+</main>
 </body>
 </html>

@@ -14,13 +14,30 @@
 ## 怎么打开（不用安装，也不用联网）
 
 - **手机**：点在线链接 <https://ShuyaoGao.github.io/system-dynamics-lab/>（竖屏打开）。
-- **电脑**：点在线链接；或在 [Releases](https://github.com/ShuyaoGao/system-dynamics-lab/releases) 下载 `system-dynamics-lab-v1.0.zip`，**解压后**双击 `index.html`；或仓库首页 **Code → Download ZIP**，解压后双击 `play/index.html`。
+- **电脑**：点在线链接；或在 [Releases](https://github.com/ShuyaoGao/system-dynamics-lab/releases) 下载 `system-dynamics-lab-v1.1.zip`，**解压后**双击 `index.html`；或仓库首页 **Code → Download ZIP**，解压后双击 `index.html`。
 
 Windows 用自带的 Edge 打开，Mac 用 Safari 打开。**一定要先解压**，不要在压缩包里直接双击。
 
+## v1.1 新增：按模块拆开的四个单文件版本（`studio/`）
+
+在线首页 <https://ShuyaoGao.github.io/system-dynamics-lab/> 可以直接点进去。每个模块就是一个 HTML 文件，所有代码都打包在里面，单独拷走也能双击打开、不用联网。
+
+| 文件 | 模块 | 内容 |
+|---|---|---|
+| [`studio/sd-1-loops.html`](studio/sd-1-loops.html) | 模块一 · 因果回路 | 只有回路图：画变量和箭头，点「推一下」看信号转圈，数负号判断 R / B |
+| [`studio/sd-2-stocks.html`](studio/sd-2-stocks.html) | 模块二 · 存量与流量 | 浴缸三条铁律、流入流出与净流量、给流量写方程 |
+| [`studio/sd-3-behavior.html`](studio/sd-3-behavior.html) | 模块三 · 从结构到曲线 | 指数增长、趋向目标、S 形、振荡、过冲与崩溃分别对应什么回路 |
+| [`studio/sd-4-full.html`](studio/sd-4-full.html) | 模块四 · 综合建模（完整版） | 八个系统基模、两个大型综合案例、敏感性分析、28 页课程讲义和参考答案 |
+
+这一版的界面改进：
+
+- 回路图里每条连线中点有一个小圆点，拖动它可以调这条线的弧度；双击小圆点恢复自动弧度。调好的弧度会随模型一起保存。
+- 模块一的画布：工具栏有「放大」「缩小」按钮（键盘 + / −），鼠标滚轮不再缩放；「全屏」按钮（键盘 F，Esc 退出）让画布占满屏幕，投影时用；画布按至少 2 倍清晰度绘制。
+- 「推一下」后节点下面的数字是信号强度（没有单位）：正数表示这个变量比原来高，负数表示比原来低。增强回路会一直涨到上限（回路强度为 1 时约 3.75），调节回路回到 0，带延迟的会在正负之间来回摆。
+
 ## 怎么用
 
-页面顶部三个模式，打开时默认是「观看」：
+下面是 v1.0 完整建模台（`play/index.html`）的用法。页面顶部三个模式，打开时默认是「观看」：
 
 | 模式 | 你能做什么 |
 |---|---|
@@ -116,9 +133,10 @@ python -m tools.build --release        # 重新生成 play/js/credits.js 和发�
 ## 目录结构
 
 ```
-index.html            根目录入口：自动跳到 play/index.html
+index.html            根目录入口：四个模块和 v1.0 建模台的链接
 .nojekyll             让 GitHub Pages 原样发布
-play/                 网页（双击 index.html）
+studio/               v1.1 按模块拆开的四个单文件版本
+play/                 v1.0 完整建模台（双击 index.html）
 reference/            Python 参考实现（逐字复制自课程演示程序，只用于对拍）
 results/              对拍结果与 README 里的数字
 tools/                构建、结果生成、浏览器验收、署名填充
